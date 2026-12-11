@@ -215,5 +215,12 @@ nedo-flow-solver/
 - **Paper Proposal & Claims Matrix (C1–C20):** [`docs/paper_outline.md`](docs/paper_outline.md)
 - **Full Technical Research Document:** [`docs/nedo_video_research.md`](docs/nedo_video_research.md)
 - **Checkpoints & Trajectory Dataset Card:** [`docs/DATASET_CARD.md`](docs/DATASET_CARD.md)
+- **Companion Hugging Face Repo (Checkpoints, Trajectories & Visual Gallery):** [`PancakeRobot/nedo-flow-solver`](https://huggingface.co/PancakeRobot/nedo-flow-solver)
+
+---
+
+## 6. License
+
+This repository's code and trained `NeDO-Flow-Solver` checkpoints are released under the **[Apache License 2.0](LICENSE)** (`Copyright 2026 Ullas Sankhla`). Upstream base models (`Wan2.1`, `Wan2.2`, `LightX2V`, `MiniMax-H3`) and external benchmark datasets (`DAVIS 2017`, `MPI Sintel`, `KITTI`) remain subject to their respective original licenses.
 
 *Privacy note: All code, metrics, figures, and benchmark JSONs in this repository are derived strictly from public datasets (DAVIS 2017, MPI Sintel, KITTI, and procedural synthetic scenes). Local runtime directories (`studio/`, `cache/`) and upstream model weights (`models/`) are excluded via `.gitignore`.*
