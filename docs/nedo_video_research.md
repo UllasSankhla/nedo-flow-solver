@@ -33,31 +33,43 @@
 ### 2.1 Implicit Euler Incremental Potential
 At time step $t$ (step size $h$), advancing vertex positions $\mathbf{X}_t \to \mathbf{X}_{t+1}$ minimizes:
 
-$$\mathbf{X}_{t+1} = \arg\min_{\mathbf{X}} G(\mathbf{X}) = \arg\min_{\mathbf{X}} \left( \frac{1}{2h^2} \|\mathbf{X} - \mathbf{Y}\|_M^2 + E(\mathbf{X}) \right)$$
+```math
+\mathbf{X}_{t+1} = \arg\min_{\mathbf{X}} G(\mathbf{X}) = \arg\min_{\mathbf{X}} \left( \frac{1}{2h^2} \lVert\mathbf{X} - \mathbf{Y}\rVert_M^2 + E(\mathbf{X}) \right)
+```
 
-*(equivalently scaled by $h^2$ as $\frac{1}{2}\|\mathbf{X} - \mathbf{Y}\|_M^2 + h^2 E(\mathbf{X})$)*
+(Equivalently scaled by $h^2$ as $\frac{1}{2}\lVert\mathbf{X} - \mathbf{Y}\rVert_M^2 + h^2 E(\mathbf{X})$.)
 
 * $\mathbf{Y} = \mathbf{X}_t + h\mathbf{V}_t + h^2 \mathbf{a}_g$ is the inertial prediction.
-* $\|\cdot\|_M$ is the mass-weighted norm induced by mass matrix $M$.
+* $\lVert\cdot\rVert_M$ is the mass-weighted norm induced by mass matrix $M$.
 * $E(\mathbf{X})$ sums internal and contact potentials:
   * **Membrane elasticity:** Stable Neo-Hookean energy (without the logarithmic term).
   * **Bending:** Hinge-angle-based bending energy across mesh edges.
   * **Contact:** Smooth **cubic contact energy** over active vertex–triangle and edge–edge pairs $p$:
-    $$E_p = k_c \bigl(\max(r_c - d_p,\, 0)\bigr)^3$$
+
+    ```math
+    E_p = k_c \bigl(\max(r_c - d_p,\, 0)\bigr)^3
+    ```
+
     where $d_p$ is primitive distance, $r_c$ is the activation distance, and $k_c$ is penalty stiffness. This remains finite and differentiable even under penetration.
 
 ### 2.2 Iterative Update & "Gradients Are All You Need"
 Starting from an adaptively initialized configuration $\mathbf{X}_{t,(0)}$, NeDO applies $K$ learned updates:
 
-$$\mathbf{X}_{t,(k+1)} = \mathbf{X}_{t,(k)} + \Delta \mathbf{X}_{t,(k)}$$
+```math
+\mathbf{X}_{t,(k+1)} = \mathbf{X}_{t,(k)} + \Delta \mathbf{X}_{t,(k)}
+```
 
 At iteration $k$, the **only** physical signal read from the scene is the analytical gradient:
 
-$$g_{t,(k)}^i = \nabla_{x_i} G\bigl(\mathbf{X}_{t,(k)}\bigr)$$
+```math
+g_{t,(k)}^i = \nabla_{x_i} G\bigl(\mathbf{X}_{t,(k)}\bigr)
+```
 
 On mesh graph $\mathcal{M} = (\mathcal{V}, \mathcal{E}, \mathcal{T})$, each node $i \in \mathcal{V}$ constructs a feature vector with a history window of length $h_{\text{his}} = 3$:
 
-$$f_{t,(k)}^i = \Bigl\{\, g_{t,(k)}^i,\, g_{t,(k-1)}^i,\, \dots,\, g_{t,(k-h_{\text{his}})}^i \;\Big|\; \Delta x_{t,(k-1)}^i,\, \dots,\, \Delta x_{t,(k-h_{\text{his}})}^i \,\Bigr\}$$
+```math
+f_{t,(k)}^i = \Bigl\{\, g_{t,(k)}^i,\, g_{t,(k-1)}^i,\, \dots,\, g_{t,(k-h_{\text{his}})}^i \;\Big|\; \Delta x_{t,(k-1)}^i,\, \dots,\, \Delta x_{t,(k-h_{\text{his}})}^i \,\Bigr\}
+```
 
 * **Gradient Normalization:** All gradients in the history window are divided by the **same mesh-wide RMS norm of the current gradient** $g_{t,(k)}$. Sharing one denominator removes absolute scale/stiffness dependence while preserving relative gradient ratios (implicit curvature/secant information).
 * **Update Normalization:** Previous displacements in the window are divided by the previous iteration's global scale $s_{t,(k-1)}$.
@@ -65,11 +77,22 @@ $$f_{t,(k)}^i = \Bigl\{\, g_{t,(k)}^i,\, g_{t,(k-1)}^i,\, \dots,\, g_{t,(k-h_{\t
 ### 2.3 Network Architecture & Scale–Direction Decomposition
 1. **Encoder & Node Aggregation:** A 2-layer MLP embeds each node feature $v_{t,(k)}^i = \text{MLP}_{f \to v}(f_{t,(k)}^i)$, followed by node-based neighborhood aggregation over $\mathcal{N}(i)$ using `LayerNorm` and a $4\times$-expanded 2-layer MLP (ablations showed edge-based message passing cost $3\times$ more for negligible gain).
 2. **Decomposed Displacement Update:**
-   $$\Delta x_{t,(k)}^i = s_{t,(k)} \cdot d_{t,(k)}^i$$
+
+   ```math
+   \Delta x_{t,(k)}^i = s_{t,(k)} \cdot d_{t,(k)}^i
+   ```
+
    * **Direction Head (per node):**
-     $$d_{t,(k)}^i = \text{MLP}_{v \to d}\bigl(\text{LayerNorm}(v_{t,(k)}^i)\bigr)$$
+
+     ```math
+     d_{t,(k)}^i = \text{MLP}_{v \to d}\bigl(\text{LayerNorm}(v_{t,(k)}^i)\bigr)
+     ```
+
    * **Scale Head (global mean pooling + multiplicative log-update):**
-     $$l_{t,(k)} = \text{MLP}_{v \to l}\!\left(\frac{1}{|\mathcal{V}|} \sum_{i \in \mathcal{V}} v_{t,(k)}^i\right), \qquad s_{t,(k)} = s_{t,(k-1)} \exp\!\bigl(l_{t,(k)}\bigr)$$
+
+     ```math
+     l_{t,(k)} = \text{MLP}_{v \to l}\!\left(\frac{1}{|\mathcal{V}|} \sum_{i \in \mathcal{V}} v_{t,(k)}^i\right), \qquad s_{t,(k)} = s_{t,(k-1)} \exp\!\bigl(l_{t,(k)}\bigr)
+     ```
 
 ### 2.4 Interleaved Penetration Truncation at Inference (Algorithm 1)
 1. Apply **Divide and Truncate (DAT)** after the initial prediction $\mathbf{X}_{t,(0)}$.
@@ -79,7 +102,9 @@ $$f_{t,(k)}^i = \Bigl\{\, g_{t,(k)}^i,\, g_{t,(k-1)}^i,\, \dots,\, g_{t,(k-h_{\t
 ### 2.5 Unsupervised Single-Step Training Loss
 No teacher solver or ground-truth rollouts are used. For a batch $B$ of simulation states:
 
-$$L_{\text{train}}(\theta) = \frac{1}{|B|} \sum_{b \in B} G_b\bigl(\mathbf{X}_b + \Delta \mathbf{X}_b(\theta)\bigr)$$
+```math
+L_{\text{train}}(\theta) = \frac{1}{|B|} \sum_{b \in B} G_b\bigl(\mathbf{X}_b + \Delta \mathbf{X}_b(\theta)\bigr)
+```
 
 * **Single-step backpropagation:** Gradients $\nabla_\theta L_{\text{train}}$ flow through only **one optimization iteration** at a time (avoiding unstable/expensive unrolled BPTT).
 * **Training without DAT:** DAT truncation is omitted during training because the smooth cubic contact energy $E_p$ handles overlapping states differentiably.
@@ -88,7 +113,7 @@ $$L_{\text{train}}(\theta) = \frac{1}{|B|} \sum_{b \in B} G_b\bigl(\mathbf{X}_b 
 
 ## 3. Core Transferable Principles
 
-1. **Learn the Optimizer, Not the Output:** Anchoring every step to an explicit variational objective $G$ gives test-time compute scaling, verifiable convergence ($\|\nabla G\|$), and immunity to long-horizon drift.
+1. **Learn the Optimizer, Not the Output:** Anchoring every step to an explicit variational objective $G$ gives test-time compute scaling, verifiable convergence ($\lVert\nabla G\rVert$), and immunity to long-horizon drift.
 2. **Gradients as a Universal Oracle:** Reading only $(\nabla G, \Delta X)$ history lets the network act as a **learned, spatially coupled nonlinear quasi-Newton / L-BFGS preconditioner** without assembling or inverting Hessians, enabling zero-shot transfer to new energy terms.
 3. **Scale-Invariant Normalization + Multiplicative Scale Tracking:** Shared-denominator RMS normalization across the gradient window plus $s_k = s_{k-1}\exp(l_k)$ lets a tiny network operate stably across orders of magnitude in residual norm and conditioning.
 4. **Interleaved Hard Safeguards with History Feedback:** Enforce exact non-differentiable domain constraints between learned steps at inference (feeding the *projected* $\Delta X$ back into history), while using a smooth differentiable proxy during training.
@@ -104,11 +129,11 @@ $$L_{\text{train}}(\theta) = \frac{1}{|B|} \sum_{b \in B} G_b\bigl(\mathbf{X}_b 
 
 | NeDO Component | Cloth Simulation | Video / Flow / Diffusion Equivalent |
 | :--- | :--- | :--- |
-| **State $\mathbf{X}$** | 3D mesh vertex positions | Video frames $\mathbf{V}$, optical flow field $\mathbf{u}$, or latent tensor $\mathbf{z}_t$ |
-| **Objective $G(\mathbf{X})$** | Implicit Euler incremental potential | Degradation fidelity + spatio-temporal regularization, variational flow energy, or fixed-$t$ proximal guidance energy |
+| **State** $\mathbf{X}$ | 3D mesh vertex positions | Video frames $\mathbf{V}$, optical flow field $\mathbf{u}$, or latent tensor $\mathbf{z}_t$ |
+| **Objective** $G(\mathbf{X})$ | Implicit Euler incremental potential | Degradation fidelity + spatio-temporal regularization, variational flow energy, or fixed-$t$ proximal guidance energy |
 | **Input Features** | RMS-normalized nodal forces & update history | RMS-normalized spatial/spatio-temporal gradients $\nabla G / \text{RMS}(\nabla G)$ & past step deltas |
 | **Backbone** | 1-hop Mesh GNN (~113K params) | Lightweight spatio-temporal ConvNet / local GNN (~100K–500K params) |
-| **Hard Projection $\mathcal{T}$** | Penetration truncation (DAT) | Gamut/luminance clamping, known-pixel replacement, diffeomorphic fold-over truncation, epipolar/occlusion masking |
+| **Hard Projection** $\mathcal{T}$ | Penetration truncation (DAT) | Gamut/luminance clamping, known-pixel replacement, diffeomorphic fold-over truncation, epipolar/occlusion masking |
 
 ### Primary Target: NeDO for Video (Built & Tested from Scratch)
 
@@ -117,15 +142,23 @@ Below are the four concrete formulations identified so far—starting with the c
 #### Track A: Zero-Data Spatio-Temporal Video Optimizer (Video Restoration & Temporal Consistency)
 * **Problem:** Video denoising, deblurring, inpainting, super-resolution, HDR tone-mapping, and temporal deflickering suffer from frame-to-frame "boiling" and slow iterative solvers (ADMM / Adam / Primal-Dual).
 * **Variational Objective:**
-  $$G(\mathbf{V}) = \|\mathcal{A}(\mathbf{V}) - \mathbf{Y}\|_2^2 + \lambda_{\text{spatial}}\, E_{\text{spatial}}(\mathbf{V}) + \lambda_{\text{temp}} \sum_t \|M_t \odot (\mathbf{V}_t - \mathcal{W}_{t-1\to t}(\mathbf{V}_{t-1}))\|_\rho$$
-  where $\mathcal{A}$ is a known differentiable degradation operator (blur, mask, downsampling), $\mathcal{W}$ is a temporal warp operator, $M_t$ is an occlusion mask, and $\|\cdot\|_\rho$ is a robust Charbonnier/$L_1$ penalty.
+
+  ```math
+  G(\mathbf{V}) = \lVert\mathcal{A}(\mathbf{V}) - \mathbf{Y}\rVert_2^2 + \lambda_{\text{spatial}}\, E_{\text{spatial}}(\mathbf{V}) + \lambda_{\text{temp}} \sum_t \lVert M_t \odot (\mathbf{V}_t - \mathcal{W}_{t-1\to t}(\mathbf{V}_{t-1}))\rVert_\rho
+  ```
+
+  where $\mathcal{A}$ is a known differentiable degradation operator (blur, mask, downsampling), $\mathcal{W}$ is a temporal warp operator, $M_t$ is an occlusion mask, and $\lVert\cdot\rVert_\rho$ is a robust Charbonnier/$L_1$ penalty.
 * **NeDO Adaptation:** A tiny (~100K–250K) 3D/2D+T residual ConvNet reads RMS-normalized $\nabla_{\mathbf{V}} G$ and update history, outputting per-pixel directions $d_k$ and a multiplicative global step scale $s_k$.
 * **Interleaved Hard Projections:** Exact gamut clamping $[0, 1]$, exact known-pixel replacement (for inpainting), or strict luminance conservation between steps, feeding the *projected* $\Delta \mathbf{V}$ back into history.
 * **Why Start Here:** Completely self-contained to build from scratch in PyTorch, 100% unsupervised (no paired clean/degraded video datasets needed), fast analytical $\nabla G$, and straightforward to benchmark directly against GD, Adam, L-BFGS, and classical ADMM/Primal-Dual on wall-clock convergence, residual decay, PSNR/SSIM, and warping error (temporal consistency).
 
 #### Track B (Future Exploration): Unsupervised Feature-Space Variational Optical Flow (NeDO-Flow)
 * **Objective:**
-  $$G(\mathbf{u}) = E_{\text{data}}\bigl(\Phi(I_{t+1})(\mathbf{x} + \mathbf{u}) - \Phi(I_t)(\mathbf{x})\bigr) + \lambda E_{\text{smooth}}(\nabla \mathbf{u}) + \gamma E_{\text{temporal}}(\mathbf{u}_t - \hat{\mathbf{u}}_{t-1})$$
+
+  ```math
+  G(\mathbf{u}) = E_{\text{data}}\bigl(\Phi(I_{t+1})(\mathbf{x} + \mathbf{u}) - \Phi(I_t)(\mathbf{x})\bigr) + \lambda E_{\text{smooth}}(\nabla \mathbf{u}) + \gamma E_{\text{temporal}}(\mathbf{u}_t - \hat{\mathbf{u}}_{t-1})
+  ```
+
 * **Key Upgrade Needed:** Use **frozen pretrained dense features** $\Phi$ (plus Census/gradient constancy) on a **coarse-to-fine pyramid** so the energy minimum competes with modern flow models and avoids local minima on large displacements.
 * **Interleaved Hard Projections:** Diffeomorphic fold-over truncation ($\det(I + \nabla \mathbf{u}) > \epsilon$), forward–backward occlusion masking, or epipolar geometry projection.
 
@@ -133,9 +166,13 @@ Below are the four concrete formulations identified so far—starting with the c
 * **Key Insight:** Do *not* feed shifting score vectors $\nabla \log p_t$ across different diffusion timesteps $t$ as if they came from one static energy. Instead, place NeDO in the **fixed-$t$ inner proximal guidance loop**:
   1. Call the frozen diffusion/flow backbone **once** to obtain $\hat{x}_0(x_t)$.
   2. Minimize the cheap, static scalar energy:
-     $$G_t(x) = \frac{1}{2\sigma_t^2}\|x - \hat{x}_0\|^2 + \lambda_{\text{data}}\|\mathcal{A}(x) - y\|^2 + \lambda_{\text{temp}} E_{\text{warp}}(x)$$
+
+     ```math
+     G_t(x) = \frac{1}{2\sigma_t^2}\lVert x - \hat{x}_0\rVert^2 + \lambda_{\text{data}}\lVert\mathcal{A}(x) - y\rVert^2 + \lambda_{\text{temp}} E_{\text{warp}}(x)
+     ```
+
   3. Run 5–10 NeDO iterations with interleaved hard projections (exact measurements, known pixels, latent bounds) before taking the next outer ODE/flow step.
-* Note how $\frac{1}{2\sigma_t^2}\|x - \hat{x}_0\|^2$ is the exact mathematical analog of cloth simulation's inertial anchor $\frac{1}{2h^2}\|\mathbf{X}-\mathbf{Y}\|_M^2$.
+* Note how $\frac{1}{2\sigma_t^2}\lVert x - \hat{x}_0\rVert^2$ is the exact mathematical analog of cloth simulation's inertial anchor $\frac{1}{2h^2}\lVert\mathbf{X}-\mathbf{Y}\rVert_M^2$.
 
 #### Track D (Future Exploration): NeDO for 4D Dynamic Scenes / Deformable 3DGS
 * **Exact GNN Match:** Dynamic Gaussians or deformation control nodes form an irregular kNN graph minimizing rendering photometric loss + ARAP rigidity + temporal smoothness. Replaces hundreds of slow Adam steps with a spatially coupled learned graph optimizer.
@@ -145,7 +182,7 @@ Below are the four concrete formulations identified so far—starting with the c
 ## 5. Critical Traps & Literature Positioning
 
 ### Engineering & Mathematical Traps to Watch
-1. **The Energy Ceiling:** Optimizing a weak hand-crafted energy (e.g., pure RGB Horn–Schunck or isotropic TV) very fast still yields a weak solution. Always evaluate both (a) **optimizer quality** (objective value $G$ and $\|\nabla G\|$ vs. wall-clock time against Adam / L-BFGS / Primal-Dual) and (b) **visual quality** (upgrading $E_{\text{spatial}}$ or adding frozen feature/diffusion priors when needed).
+1. **The Energy Ceiling:** Optimizing a weak hand-crafted energy (e.g., pure RGB Horn–Schunck or isotropic TV) very fast still yields a weak solution. Always evaluate both (a) **optimizer quality** (objective value $G$ and $\lVert\nabla G\rVert$ vs. wall-clock time against Adam / L-BFGS / Primal-Dual) and (b) **visual quality** (upgrading $E_{\text{spatial}}$ or adding frozen feature/diffusion priors when needed).
 2. **Gradient Cost Budget:** NeDO wins when $\nabla G$ is cheap relative to the iterations saved. Avoid backpropagating through massive multi-billion-parameter backbones inside the inner NeDO loop.
 3. **Non-Convex Basins of Attraction:** Where no quadratic anchor exists (e.g., large-displacement optical flow), wrap NeDO in a coarse-to-fine pyramid and/or temporal warm-start.
 4. **Projection Feedback:** Whenever a hard projection $\mathcal{T}$ modifies $\mathbf{X}_{k+1} = \mathcal{T}(\mathbf{X}_k + \Delta \mathbf{X}_k)$, store the **effective** displacement $\Delta \mathbf{X}_k^{\text{eff}} = \mathbf{X}_{k+1} - \mathbf{X}_k$ in the history buffer.
@@ -169,7 +206,7 @@ Below are the four concrete formulations identified so far—starting with the c
    * Start with explicit, fast-gradient video objectives $G(\mathbf{V})$: (i) video denoising/inpainting/deblurring with edge-aware spatial smoothness + temporal warp consistency, and (ii) test interleaved hard projections (gamut clamping + known-pixel replacement).
 3. **Phase 3 — Unsupervised Single-Step Training & Baselines:**
    * Train purely on $L_{\text{train}}(\theta) = G(\mathbf{V} + \Delta \mathbf{V}(\theta))$ with single-step backprop (plus replay buffer of partially converged states so the optimizer sees both high-residual early steps and low-residual late steps).
-   * Benchmark wall-clock time, energy $G(\mathbf{V})$, residual norm $\|\nabla G\|$, PSNR/SSIM, and temporal warp error against **GD, Nesterov, Adam, L-BFGS, and Primal-Dual / ADMM**.
+   * Benchmark wall-clock time, energy $G(\mathbf{V})$, residual norm $\lVert\nabla G\rVert$, PSNR/SSIM, and temporal warp error against **GD, Nesterov, Adam, L-BFGS, and Primal-Dual / ADMM**.
 4. **Phase 4 — Zero-Shot Generalization Tests:**
    * Without retraining, test the trained optimizer on unseen resolutions, unseen blur/mask operators $\mathcal{A}$, varied stiffness weights ($\lambda_{\text{spatial}}, \lambda_{\text{temp}}$ spanning $100\times$), and newly added energy terms.
 5. **Phase 5 — Expand to Tracks B, C, or D:**
@@ -183,17 +220,25 @@ To rigorously validate a NeDO-for-Video prototype (whether starting with **Varia
 
 ### 7.1 Minimal Validation Testbed (Fastest First Benchmark)
 * **Primary Candidate — Variational Optical Flow:**
-  $$G(\mathbf{u}) = \sum_{\mathbf{x}} \psi\!\bigl(I_1(\mathbf{x} + \mathbf{u}) - I_0(\mathbf{x})\bigr) + \lambda \sum_{\mathbf{x}} \psi(\nabla \mathbf{u}), \qquad \psi(s^2) = \sqrt{s^2 + \epsilon^2}$$
+
+  ```math
+  G(\mathbf{u}) = \sum_{\mathbf{x}} \psi\!\bigl(I_1(\mathbf{x} + \mathbf{u}) - I_0(\mathbf{x})\bigr) + \lambda \sum_{\mathbf{x}} \psi(\nabla \mathbf{u}), \qquad \psi(s^2) = \sqrt{s^2 + \epsilon^2}
+  ```
+
   *(Charbonnier penalty; optional gradient constancy or frozen feature-map data term $\Phi(I)$ for illumination robustness, plus coarse-to-fine pyramid wrapping to handle large displacements).*
 * **Alternative Candidate — Zero-Data Video Restoration:**
-  $$G(\mathbf{V}) = \|\mathcal{A}(\mathbf{V}) - \mathbf{Y}\|_2^2 + \lambda_{\text{spatial}}\, \psi(\nabla \mathbf{V}) + \lambda_{\text{temp}} \sum_t \psi\!\bigl(M_t \odot (\mathbf{V}_t - \mathcal{W}_{t-1\to t}(\mathbf{V}_{t-1}))\bigr)$$
+
+  ```math
+  G(\mathbf{V}) = \lVert\mathcal{A}(\mathbf{V}) - \mathbf{Y}\rVert_2^2 + \lambda_{\text{spatial}}\, \psi(\nabla \mathbf{V}) + \lambda_{\text{temp}} \sum_t \psi\!\bigl(M_t \odot (\mathbf{V}_t - \mathcal{W}_{t-1\to t}(\mathbf{V}_{t-1}))\bigr)
+  ```
+
 * **Why these testbeds work:** $\nabla G$ via `torch.autograd` or analytical spatial derivatives takes `<1 ms` on GPU, giving a faithful analog of NeDO's fast force evaluation with zero physics engine overhead.
 
 ### 7.2 Architecture & Training Details (Faithful to NeDO)
 * **Scale-Invariant Input Tensor:** At iteration $k$, concatenate $\mathbf{g}_{(k)} / \text{RMS}(\mathbf{g}_{(k)})$, the past $h_{\text{his}} = 3$ gradients normalized by the **same** $\text{RMS}(\mathbf{g}_{(k)})$, and the past 3 effective updates $\Delta \mathbf{u}_{(k-j)} / s_{(k-1)}$. **Do not feed raw RGB pixels.**
 * **Lightweight Backbone (~100K–200K params):** Shallow 3-level multi-scale U-Net or dilated/spatio-temporal ConvNet with `LayerNorm` + $4\times$-expanded MLPs.
 * **Scale–Direction Decoupling:** Per-pixel direction head $\mathbf{d}_{(k)}$ + globally mean-pooled multiplicative log-scale head $s_{(k)} = s_{(k-1)} \exp(l_{(k)})$, with $\Delta \mathbf{u}_{(k)} = s_{(k)} \cdot \mathbf{d}_{(k)}$.
-* **Interleaved Hard Projection $\mathcal{T}(\cdot)$:** Between iterations, enforce exact constraints (e.g., diffeomorphic fold-over truncation $\det(I + \nabla \mathbf{u}) > \epsilon$, forward–backward occlusion truncation, epipolar line projection for rigid scenes, or gamut/known-pixel clamping for video restoration), recording the **actual projected** $\Delta \mathbf{u}^{\text{eff}}$ in history.
+* **Interleaved Hard Projection** $\mathcal{T}(\cdot)$: Between iterations, enforce exact constraints (e.g., diffeomorphic fold-over truncation $\det(I + \nabla \mathbf{u}) > \epsilon$, forward–backward occlusion truncation, epipolar line projection for rigid scenes, or gamut/known-pixel clamping for video restoration), recording the **actual projected** $\Delta \mathbf{u}^{\text{eff}}$ in history.
 * **Critical Training Note — Detached Single-Step Backprop vs. Unrolled BPTT:**
   * Stepping the solver forward $K=5$ iterations on unlabeled clips (e.g., 50–100 clips from DAVIS / YouTube-VOS) builds realistic multi-step history and late-stage low-residual states.
   * However, **follow NeDO's single-step backprop**: treat input gradients $\mathbf{g}_{(k)}$ and history as `.detach()`ed inputs and backpropagate only through $L_k(\theta) = G(\mathbf{u}_{(k)} + \Delta \mathbf{u}_{(k)}(\theta))$ at each step (rather than unrolling second-order derivatives through $\nabla G$ across $K=5$ steps, which is slow, memory-heavy, and numerically unstable).
@@ -203,7 +248,7 @@ To rigorously validate a NeDO-for-Video prototype (whether starting with **Varia
 
 | # | Experiment | Protocol & Baselines | Success Criteria |
 | :--- | :--- | :--- | :--- |
-| **1** | **Convergence Efficiency** (Energy & Wall-Clock Time) | Compare $G(\mathbf{u}_{(k)})$, $\|\nabla G(\mathbf{u}_{(k)})\|$, and task metric (EPE or PSNR/warping error) at $k = 1 \dots 10$ against **exact energy-matched solvers** (L-BFGS, Adam, multi-scale GD, Primal-Dual/Brox) and deep baselines (**RAFT-Small** / Farneback). | Matches 50–100 iterations of L-BFGS / Primal-Dual in ~5 iterations at >60 FPS on 1080p frames; lower energy and residual at equal wall-clock time. |
+| **1** | **Convergence Efficiency** (Energy & Wall-Clock Time) | Compare $G(\mathbf{u}_{(k)})$, $\lVert\nabla G(\mathbf{u}_{(k)})\rVert$, and task metric (EPE or PSNR/warping error) at $k = 1 \dots 10$ against **exact energy-matched solvers** (L-BFGS, Adam, multi-scale GD, Primal-Dual/Brox) and deep baselines (**RAFT-Small** / Farneback). | Matches 50–100 iterations of L-BFGS / Primal-Dual in ~5 iterations at >60 FPS on 1080p frames; lower energy and residual at equal wall-clock time. |
 | **2** | **Zero-Shot OOD Generalization** | Train *only* on low-res natural video clips (e.g., $256 \times 256$). Evaluate zero-shot without fine-tuning on **4K video**, synthetic CGI (**MPI Sintel**), driving (**KITTI 2015**), microscopy/medical footage, unseen stiffness weights ($\lambda$ scaled $0.1\times\text{–}100\times$), and large motions (via coarse-to-fine pyramid). | Minimal degradation across unseen visual domains, resolutions, and regularization scales—unlike supervised CNNs overfit to training textures/resolutions. |
 | **3** | **Hard Constraint Integrity** (Interleaved vs. Post-Processed) | Compare interleaving $\mathcal{T}(\cdot)$ inside each of the 5 NeDO iterations vs. applying $\mathcal{T}(\cdot)$ once post-hoc after the final iteration (or after RAFT). | Zero constraint violations (e.g., exact epipolar compliance, zero warp fold-overs, exact known pixels) **with significantly lower energy/photometric error** than post-processing—proving the optimizer adapts to projection shocks. |
 | **4** | **Ablation Studies** | Individually remove: (a) shared-RMS gradient normalization, (b) direction/multiplicative-scale decoupling, (c) gradient/update history ($h_{\text{his}} = 0$), and (d) projection history feedback. | Removing any component causes training instability, stiffness/scale sensitivity, or markedly slower convergence—validating NeDO's exact mechanics on 2D/3D video grids. |
@@ -212,7 +257,7 @@ To rigorously validate a NeDO-for-Video prototype (whether starting with **Varia
 * **Hardware:** 1× consumer GPU (RTX 3090 / 4090 or equivalent).
 * **Unlabeled Training Data:** ~50–100 unlabeled video sequences (e.g., DAVIS, YouTube-VOS, or synthetic moving textures/videos—zero ground-truth labels required).
 * **Evaluation Benchmarks:**
-  * *Optical Flow:* **MPI Sintel** (Clean & Final), **KITTI 2015** (EPE, Fl-all, energy $G$, residual $\|\nabla G\|$, FPS).
+  * *Optical Flow:* **MPI Sintel** (Clean & Final), **KITTI 2015** (EPE, Fl-all, energy $G$, residual $\lVert\nabla G\rVert$, FPS).
   * *Video Restoration:* **DAVIS**, **Set8** (PSNR, SSIM, temporal warping error, energy $G$, FPS).
 * **Important Evaluation Distinction:** Always separate **solver efficiency** (minimizing the exact same $G$ faster than L-BFGS / Adam / Primal-Dual) from **energy quality** (matching supervised RAFT EPE on Sintel/KITTI requires pairing the optimizer with a coarse-to-fine pyramid and gradient/deep-feature constancy rather than single-scale raw RGB).
 
@@ -224,10 +269,14 @@ To rigorously validate a NeDO-for-Video prototype (whether starting with **Varia
 All `NeDO-Flow` versions share the same physics-based variational framework in `nedo_flow/`:
 
 1. **Variational Optical Flow Energy (`nedo_flow/energy.py`):**
-   $$G(\mathbf{u}) = E_{\text{photo}}(\mathbf{u}) + \alpha\, E_{\text{grad}}(\mathbf{u}) + \lambda\, E_{\text{smooth}}(\mathbf{u})$$
+
+   ```math
+   G(\mathbf{u}) = E_{\text{photo}}(\mathbf{u}) + \alpha\, E_{\text{grad}}(\mathbf{u}) + \lambda\, E_{\text{smooth}}(\mathbf{u})
+   ```
+
    * **Brightness constancy ($E_{\text{photo}}$):** Mean Charbonnier penalty $\psi(s^2) = \sqrt{s^2 + \varepsilon^2} - \varepsilon$ ($\varepsilon = 10^{-3}$) on backward-warped residual $I_1(\mathbf{x} + \mathbf{u}) - I_0(\mathbf{x})$ (`F.grid_sample`, bilinear, border padding, cached base grids).
    * **Brox gradient constancy ($E_{\text{grad}}$, $\alpha = 0.5$):** Charbonnier penalty on warped central-difference image gradients $\nabla I_1(\mathbf{x} + \mathbf{u}) - \nabla I_0(\mathbf{x})$ for illumination robustness.
-   * **Isotropic smoothness ($E_{\text{smooth}}$):** Charbonnier total variation $\psi(\|\partial_x \mathbf{u}\|^2 + \|\partial_y \mathbf{u}\|^2)$ over forward flow differences.
+   * **Isotropic smoothness ($E_{\text{smooth}}$):** Charbonnier total variation $\psi(\lVert\partial_x \mathbf{u}\rVert^2 + \lVert\partial_y \mathbf{u}\rVert^2)$ over forward flow differences.
    * **Resolution-Invariant Local Gradient:** Autograd differentiates $HW \cdot G(\mathbf{u})$ so per-pixel gradients $\mathbf{g}_k$ remain $O(10^{-2})$ from `32×32` to 4K (avoiding RMS-norm epsilon underflow).
    * **Anti-Aliased Coarse-to-Fine Pyramid:** 5-tap separable Gaussian blur ($\sigma = 0.8$) + $2\times$ downsampling (`4–6` levels); flow is bilinearly upsampled and rescaled by $(W_{\text{new}}-1)/(W_{\text{old}}-1)$ between levels.
 
@@ -239,7 +288,11 @@ All `NeDO-Flow` versions share the same physics-based variational framework in `
 3. **Unsupervised Single-Step Training (`scripts/train.py`, `scripts/train_v4.py`):**
    * Zero ground-truth optical flow labels and zero RGB channels fed into the network.
    * At each iteration $k$, current state $\mathbf{u}_k$, gradient $\mathbf{g}_k$, history buffers, EMA state, and scale $s_{k-1}$ are `.detach()`ed; gradients backpropagate through only the single step:
-     $$L_k(\theta) = \operatorname{mean}\!\left(\frac{G(\mathbf{u}_k + \Delta \mathbf{u}_k(\theta))}{G(\mathbf{u}_k).\text{detach}() + 10^{-4}}\right)$$
+
+     ```math
+     L_k(\theta) = \operatorname{mean}\!\left(\frac{G(\mathbf{u}_k + \Delta \mathbf{u}_k(\theta))}{G(\mathbf{u}_k).\text{detach}() + 10^{-4}}\right)
+     ```
+
      Normalizing by detached $G(\mathbf{u}_k)$ balances loss gradients cleanly across randomized stiffness weights $\lambda$ and across coarse vs. fine iterations.
 
 ---
@@ -251,7 +304,7 @@ All `NeDO-Flow` versions share the same physics-based variational framework in `
 | **v1** (`nedo_flow/model.py`) | 6-block full-res dilated Conv/MLP (`D=40`, dilations `(1,2,4,8,2,1)`, `PixelLayerNorm`, `4×` MLP) — **`97,043` params** | • Fixed $HW$ gradient scaling to prevent RMS underflow.<br>• Added scale-head warmup (`80` steps) + fixed `5×5` smoothed residual skip to defeat trivial $s_k \to 0$ collapse.<br>• Global scalar multiplicative scale $s_k = s_{k-1}\exp(l_k)$ + 3 dimensionless alignment scalars `(has_hist, log_grad_ratio, grad_cosine)`. | GPU procedural synthetic moving textures (`400` steps, $\lambda \in [0.02, 0.5]$) — **`3m 13s`** | • **9.0× faster than Adam / 3.0× faster than L-BFGS** on `256×256` with `4×` lower residual norm.<br>• Verified monotonic **test-time iteration scaling** ($K=1 \to 20$, trained at $K=5$).<br>• *Exposed:* Fixed `5×5` avg-pool skip over-smoothed sharp opposing foreground objects. |
 | **v2** (`nedo_flow/model.py`) | 6-block full-res dilated Conv/MLP (`D=48`) — **`138,357` params** | • Replaced fixed `5×5` skip with a **learnable `3×3` depthwise residual skip** (`init = -0.1/9`).<br>• Added `0.2×` LR on `scale_head` + **stiffness curriculum** ($\lambda \in [0.02, 0.3] \to [0.005, 1.5]$).<br>• Switched to **100% real unlabeled DAVIS 2017** training (`5` pyramid levels) + added `torch.compile` backbone fusion (`1.87×–2.22×` speedup). | **Real unlabeled DAVIS 2017** (`stride=1..2`, `8,238` pairs, `500` steps) — **`5m 00s`** | • Clean zero-shot transfer to real DAVIS Val (`v2_davis_val.png`), Sintel, & KITTI; beat L-BFGS & Farneback on Sintel Final.<br>• *Exposed:* Global RMS norm `g_k/r_k` starved small fast-moving foreground objects (e.g., Sintel leaping character: `8.46 px` vs. Adam `5.35 px`). |
 | **v3** (`nedo_flow/model.py`) | 6-block full-res dilated Conv/MLP (`D=48`, 16-ch input) — **`138,453` params** | • Added **2 scale-invariant per-pixel EMA gradient channels** `g_k / (sqrt(v_k) + 0.05 * r_k)` (still **0 RGB**) alongside NeDO's global-RMS window—giving small fast foreground objects Adam-like local drive.<br>• Expanded real DAVIS training to **`max_stride = 5`** (`20,145` pairs, `320×320` crops) for real 20–50+ px motions.<br>• Adopted **6-level coarse-heavy schedule** `(12, 10, 8, 6, 4, 3)`. | **Real unlabeled DAVIS 2017** (`stride=1..5`, `20,145` pairs, `500` steps) — **`6m 51s`** | • Slashed zero-shot Sintel Clean EPE by **`-30.5%`** (`8.46 -> 5.88 px`) and beat Adam's energy on Sintel Final (`0.01956` vs `0.01964`).<br>• *Diagnostic probe exposed 2 bottlenecks:* (1) global scalar $s_k$ still decayed to `0.02` on coarse levels once background converged; (2) **94% of step runtime (`18.0 / 19.2 ms`)** was full-res `192`-ch dilated blocks (`energy_and_grad` was only `1.22 ms`). |
-| **v4** (`nedo_flow/unet_model.py`) | **3-level Mini-U-Net** (`C=[24, 32, 48]`, `GroupNorm+SiLU` residual `3×3` conv blocks) — **`171,013` params** | • Moved heavy spatial preconditioning to `1/2` & `1/4` resolution (8× less HBM traffic at full res; arbitrary `H×W` replicate padding).<br>• **Spatially Adaptive Trust-Region Scale $s_k(x, y) \in \mathbb{R}^{B \times 1 \times H \times W}$:** Per-pixel multiplicative log-scale map with coarse-to-fine `init_scale = (2.0, 1.8, 1.5, 1.2, 0.9, 0.6)` so converged background shrinks $s_k$ while fast foreground retains bold steps.<br>• Coarse-heavy schedule `(12, 10, 8, 6, 4, 2)`. | **Real unlabeled DAVIS 2017** (`stride=1..5`, `20,145` pairs, `600` steps) — **`2m 16s`** *(3× faster training!)* | • Sintel Clean EPE dropped further to **`5.46 px` fast / `4.80 px` (2× iters)**; Sintel Final energy **`0.01900`** decisively beat Adam (`0.01964`) with `2.6×` lower gradient norm.<br>• **1080p speed improved 5.3×** vs. v3 eager (`641 ms -> 122 ms` compiled); **2.8× faster than Adam** on Sintel (`97.7 ms` vs `277.7 ms`).<br>• Fast-leaping foreground character in `v4_sintel_clean.png` resolved crisply with `0.00%` fold-overs under DAT. |
+| **v4** (`nedo_flow/unet_model.py`) | **3-level Mini-U-Net** (`C=[24, 32, 48]`, `GroupNorm+SiLU` residual `3×3` conv blocks) — **`171,013` params** | • Moved heavy spatial preconditioning to `1/2` & `1/4` resolution (8× less HBM traffic at full res; arbitrary `H×W` replicate padding).<br>• **Spatially Adaptive Trust-Region Scale** $s_k(x, y) \in \mathbb{R}^{B \times 1 \times H \times W}$: Per-pixel multiplicative log-scale map with coarse-to-fine `init_scale = (2.0, 1.8, 1.5, 1.2, 0.9, 0.6)` so converged background shrinks $s_k$ while fast foreground retains bold steps.<br>• Coarse-heavy schedule `(12, 10, 8, 6, 4, 2)`. | **Real unlabeled DAVIS 2017** (`stride=1..5`, `20,145` pairs, `600` steps) — **`2m 16s`** *(3× faster training!)* | • Sintel Clean EPE dropped further to **`5.46 px` fast / `4.80 px` (2× iters)**; Sintel Final energy **`0.01900`** decisively beat Adam (`0.01964`) with `2.6×` lower gradient norm.<br>• **1080p speed improved 5.3×** vs. v3 eager (`641 ms -> 122 ms` compiled); **2.8× faster than Adam** on Sintel (`97.7 ms` vs `277.7 ms`).<br>• Fast-leaping foreground character in `v4_sintel_clean.png` resolved crisply with `0.00%` fold-overs under DAT. |
 
 ---
 
@@ -259,7 +312,7 @@ All `NeDO-Flow` versions share the same physics-based variational framework in `
 
 #### Accuracy & Convergence (`v2 -> v3 -> v4` vs. Energy-Matched Classical Baselines, $\lambda = 0.08$)
 
-| Benchmark | Solver | Energy $G$ | $\|\nabla G\|_{\text{RMS}}$ | EPE (px) | Fold-overs | Time (Eager / Compiled) |
+| Benchmark | Solver | Energy $G$ | $\lVert\nabla G\rVert_{\text{RMS}}$ | EPE (px) | Fold-overs | Time (Eager / Compiled) |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
 | **MPI Sintel Clean** *(24 frames, 1024×436)* <br>*(Zero: `G=0.05923`, `EPE=10.95 px`; GT: `G=0.03782`)* | NeDO v2 `(5,5,5,5,5)` | 0.03374 | 4.89e-2 | 8.464 | **0.00%** | 163.0 ms / 79.0 ms |
 | | NeDO v3 `(12,10,8,6,4,3)` | 0.02717 | 4.72e-2 | 5.884 | 0.01% | 198.1 ms / 119.4 ms |
@@ -306,10 +359,14 @@ Rather than backpropagating through a multi-billion-parameter Video DiT at every
 
 1. **Outer Step (1× frozen DiT call):** Predict clean video latent prior anchor $\hat{\mathbf{z}}_0 = \mathbf{z}_t - t \cdot v_\phi(\mathbf{z}_t, t, \text{prompt})$ (for Rectified Flow / Flow Matching).
 2. **Inner NeDO Loop (5–8 steps, 0 DiT calls, `< 5 ms`):** Minimize the static scalar latent energy over $\mathbf{z} \in \mathbb{R}^{B \times C \times T' \times H' \times W'}$:
-   $$G_t(\mathbf{z}) = \frac{1}{2\sigma_t^2} \|\mathbf{z} - \hat{\mathbf{z}}_0\|_2^2 + \lambda_{\text{ctrl}}\, E_{\text{constraint}}(\mathbf{z}, \mathbf{y}) + \lambda_{\text{temp}}\, E_{\text{warp}}(\mathbf{z}; \mathbf{u})$$
-   * $\frac{1}{2\sigma_t^2}\|\mathbf{z} - \hat{\mathbf{z}}_0\|^2$ is the exact strongly-convex analog of cloth implicit Euler inertia $\frac{1}{2h^2}\|\mathbf{X}-\mathbf{Y}\|_M^2$.
+
+   ```math
+   G_t(\mathbf{z}) = \frac{1}{2\sigma_t^2} \lVert\mathbf{z} - \hat{\mathbf{z}}_0\rVert_2^2 + \lambda_{\text{ctrl}}\, E_{\text{constraint}}(\mathbf{z}, \mathbf{y}) + \lambda_{\text{temp}}\, E_{\text{warp}}(\mathbf{z}; \mathbf{u})
+   ```
+
+   * $\frac{1}{2\sigma_t^2}\lVert\mathbf{z} - \hat{\mathbf{z}}_0\rVert^2$ is the exact strongly-convex analog of cloth implicit Euler inertia $\frac{1}{2h^2}\lVert\mathbf{X}-\mathbf{Y}\rVert_M^2$.
    * **Backbone:** Factorized 2D+1D (spatial `3×3` + temporal `3×1×1`) extension of `NeDOUNetOptimizer` keeping per-pixel EMA channels and Spatially Adaptive Trust-Region Scale $s_k(t, x, y)$.
-   * **Interleaved Hard Projections $\mathcal{T}$:** Exact replacement of known latent masks/keyframes and latent norm bounds, feeding $\Delta \mathbf{z}^{\text{eff}}$ back into history.
+   * **Interleaved Hard Projections** $\mathcal{T}$: Exact replacement of known latent masks/keyframes and latent norm bounds, feeding $\Delta \mathbf{z}^{\text{eff}}$ back into history.
 3. **Unsupervised Training (~15 min on RTX 5090, 0 DiT calls):** Encode 50–100 DAVIS clips once through the frozen 3D VAE (~50 MB total) and train on detached single-step $G_t(\mathbf{z}_k + \Delta \mathbf{z}_k(\theta))$ across randomized $(\sigma_t, \lambda_{\text{ctrl}}, \lambda_{\text{temp}})$ and random masks/degradations.
 4. **Target Base Models (via installed `diffusers 0.35.1`):**
    * `Wan-AI/Wan2.1-T2V-1.3B-Diffusers` (~5 GB `bf16`, ~10–14 GB VRAM, modern 3D causal VAE + flow matching), or
@@ -354,7 +411,7 @@ Cosine-annealing `lam_temp` and `lam_spatial` to `0.0` over steps `35% -> 68%` (
 
 #### 10-Clip Held-Out DAVIS Quantitative Benchmark & 5-Variant Ablation (`scripts/eval_option3_ablations.py`, 20 latent tasks)
 
-| Solver / Variant | Mean Energy $G$ | Grad Norm $\|\nabla G\|_{\text{RMS}}$ | Latency (RTX 5090) | Speedup vs. Adam | Params |
+| Solver / Variant | Mean Energy $G$ | Grad Norm $\lVert\nabla G\rVert_{\text{RMS}}$ | Latency (RTX 5090) | Speedup vs. Adam | Params |
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | Anchor Init (0 steps) | 4.7622 | — | — | — | — |
 | GD (50 iters, `lr=0.05`) | `2.44e19` *(diverged)* | `3.53e10` | 33.9 ms | — | 0 |
@@ -372,7 +429,7 @@ Cosine-annealing `lam_temp` and `lam_spatial` to `0.0` over steps `35% -> 68%` (
   3. **Pure global-RMS normalization beats Local EMA on convex quadratic latent potentials** (`||g|| = 0.568` vs. `0.707`, and `1.86×` lower than 50-step Adam), whereas Local EMA was critical on non-convex RGB optical flow (`NeDO-Flow v3/v4`).
 
 #### Honest Visual Audit vs. Official `WanPipeline` (`UniPCMultistepScheduler`)
-Comparing directly against Official Wan2.1 (`wan_official_native_480p_strip.png`, `wan_official_320p_strip.png`) exposed **why test-time latent guidance on a frozen Wan2.1-**T2V** model is NOT yet publication quality for Frame-0 motion control (`opt1_unipc_flow_aligned_strip.png`) or zero-shot motion transfer (`opt2_motion_transfer_strip.png`), even though the optimizer itself beats 50-step Adam on the energy $G$:**
+Comparing directly against Official Wan2.1 (`wan_official_native_480p_strip.png`, `wan_official_320p_strip.png`) exposed **why test-time latent guidance on a frozen Wan2.1-T2V model is NOT yet publication quality for Frame-0 motion control (`opt1_unipc_flow_aligned_strip.png`) or zero-shot motion transfer (`opt2_motion_transfer_strip.png`), even though the optimizer itself beats 50-step Adam on the energy** $G$:
 1. **T2V vs. I2V Model Mismatch:** `Wan2.1-T2V-1.3B` was never trained to condition on Frame 0 (unlike `Wan2.1-I2V`, which takes Frame 0 as a native concatenated channel input). Forcing Frame 0 via test-time latent guidance fights the frozen T2V DiT prior—either pulling latents off-manifold (blur/artifacts) or letting the DiT jump to a new scene once guidance anneals off (`opt1` Row 4).
 2. **Causal 3D VAE Latent Asymmetry:** `AutoencoderKLWan` encodes Frame 0 as a 1-frame latent (`t=0`) and Frames `1..16` as 4-frame causal temporal chunks (`t=1..4`). Warping pixel-space flow directly onto 16-channel 3D VAE latents either chains Gaussian blur (un-pooled) or induces `2×2` block checkerboards (`avg_pool2d(2)` in `opt1` Row 3 / `opt2` Row 3).
 3. **2nd-Order `UniPC` Multistep Conflict:** Perturbing velocities externally breaks `UniPCMultistepScheduler`'s cached 2nd-order polynomial assumption.
@@ -621,7 +678,7 @@ A systematic audit of `NeDO-Solver v1` ([`nedo_diff/ode_solver.py`](file:///mnt/
 | :--- | :--- | :--- | :--- |
 | **Compute Budget / Capacity** | Lightweight GNN (~113K) matched to `<1 ms` physics steps | `279K` shared U-Net (`~4 ms` = `0.08%` of 14B step — vastly under-provisioned!) | **`7.62M` total (`3.76M` active/step)** = **`4.99 ms/step`** at `480×832, 33f` (**`0.10%`** of a 14B step!) |
 | **MoE Specialization** | Single physics regime | Single `279K` U-Net stretched across both High-Noise motion & Low-Noise textures | **Split Dual-Expert Solvers (`Solver_Hi` `3.76M` + `Solver_Lo` `3.76M`)** — 2× capacity at 0% extra runtime cost |
-| **History Memory (Learned L-BFGS)** | Full $h_{\text{his}} = 3$ shared-RMS gradients + scale-normalized past updates $(\Delta x_{k-1..k-3})$ | Only 1 velocity diff (`dv1`, `dmom`) in 3D U-Net; zero past $\Delta z_{k-j}$ | **Full $h_{\text{his}} = 3$** shared-RMS `(v_k..v_{k-3})` + scale-normalized post-projection `(Δz_{k-1}..Δz_{k-3})` (`9×C = 144 ch`) |
+| **History Memory (Learned L-BFGS)** | Full $h_{\text{his}} = 3$ shared-RMS gradients + scale-normalized past updates $(\Delta x_{k-1..k-3})$ | Only 1 velocity diff (`dv1`, `dmom`) in 3D U-Net; zero past $\Delta z_{k-j}$ | **Full** $h_{\text{his}} = 3$ shared-RMS `(v_k..v_{k-3})` + scale-normalized post-projection `(Δz_{k-1}..Δz_{k-3})` (`9×C = 144 ch`) |
 | **Backbone & Global Receptive Field** | `LayerNorm` + $4\times$-expanded MLPs + globally mean-pooled multiplicative scale $s_k = s_{k-1}\exp(l_k)$ | 3-level `3×3` conv U-Net (~23% 480p spatial RF), purely local `1×1` scale head | **4-level 3D ConvNeXt ($5\times5$ spatial + 3-tap temporal + `LayerNorm` + $4\times$-MLP) + Bottleneck 3D Self-Attention (100% global RF!) + Global Mean-Pooled Multiplicative Scale** |
 | **Sigma Schedule** | Adaptive initialization / variable step sizes | Rigid uniform sub-indices of 40-step UniPC grid | **Co-optimized monotonic `LearnedSigmaSchedule`** pinned strictly at `boundary_ratio = 0.900` (0 extra NFEs) |
 | **Exposure Bias / Training** | On-policy rollout replay pool + detached single-step backprop | Pure offline teacher-forcing on 16 clips (never sees its own drifted $\hat{z}_k$) | **48 diverse DAVIS clips + 2-Round On-Policy NeDO DAgger Replay** with detached single-step Lyapunov contraction (0 DiT backprop!) |
@@ -708,8 +765,12 @@ A systematic audit of `NeDO-Solver v1` ([`nedo_diff/ode_solver.py`](file:///mnt/
 5. **4-Stage Training Curriculum Including 2-Round On-Policy NeDO DAgger Replay ([`scripts/run_wan22_a14b_v2_pipeline.py`](file:///mnt/disk2/deflow/scripts/run_wan22_a14b_v2_pipeline.py)):**
    * **Stage 1 — Expanded Teacher Collection (`48` train + `4` val DAVIS clips):** Triples training diversity (`16 → 48` diverse scenes covering fur/animals, foliage, water spray, snow, sports, bikes, vehicles, and people) via our two-phase zero-swap collector while keeping all 6 test scenes (`dog`, `bmx-trees`, `camel`, `car-roundabout`, `parkour`, `surf`) **100% strictly held out**.
    * **Stage 2 — Offline Warm-Start + Co-Learned Sigma Schedule (`2,200` steps):** Trains `Solver_Hi`, `Solver_Lo`, and `LearnedSigmaSchedule` with EMA (`0.995`), `DropPath`, weight decay (`2e-4`), random flips, state noise, and multi-grid `{4, 6, 8, 10, 12}` + learned-sigma rollouts.
-   * **Stage 3 — 2-Round On-Policy NeDO Replay / DAgger (`0` DiT backprop!):** In each round, rolls out the current `NeDO-Solver v2` live through the frozen 14B FP8 experts (two-phase, 1 swap across all 48 clips) to record the **actual student-visited states $\hat{z}_k$** and **real frozen-DiT velocities $v_{\text{DiT}}(\hat{z}_k)$**, then trains `NeDO-Solver v2` on the mixed Replay Pool (`60%` on-policy + `40%` teacher multi-grid) using **original NeDO's detached single-step backprop**:
-     $$\mathcal{L}_{\text{DAgger}}(\theta) = \frac{1}{N} \sum_{k=0}^{N-1} w_k \left\| \operatorname{Step}_\theta\Bigl(\operatorname{sg}(\hat{z}_k),\, \operatorname{sg}\bigl(v_{\text{DiT}}(\hat{z}_k)\bigr),\, \operatorname{sg}(\mathcal{H}_k)\Bigr) - z^*(\sigma_{k+1}) \right\|_2^2$$
+   * **Stage 3 — 2-Round On-Policy NeDO Replay / DAgger (`0` DiT backprop!):** In each round, rolls out the current `NeDO-Solver v2` live through the frozen 14B FP8 experts (two-phase, 1 swap across all 48 clips) to record the **actual student-visited states** $\hat{z}_k$ and **real frozen-DiT velocities** $v_{\text{DiT}}(\hat{z}_k)$, then trains `NeDO-Solver v2` on the mixed Replay Pool (`60%` on-policy + `40%` teacher multi-grid) using **original NeDO's detached single-step backprop**:
+
+     ```math
+     \mathcal{L}_{\text{DAgger}}(\theta) = \frac{1}{N} \sum_{k=0}^{N-1} w_k \left\lVert \operatorname{Step}_\theta\Bigl(\operatorname{sg}(\hat{z}_k),\, \operatorname{sg}\bigl(v_{\text{DiT}}(\hat{z}_k)\bigr),\, \operatorname{sg}(\mathcal{H}_k)\Bigr) - z^*(\sigma_{k+1}) \right\rVert_2^2
+     ```
+
      This directly trains a **contractive Lyapunov recovery field** pulling off-trajectory student states back onto the 40-step teacher manifold, eliminating exposure bias without ever backpropagating through the 14B DiT.
    * **Stage 4 — Frozen-`Solver_Hi` Deep VGG-16 + Patch Gram Sharpening on `Solver_Lo` + `NeDOLatentInnerRefiner` (`0` DiT loaded!):** Freezes `Solver_Hi` and `LearnedSigmaSchedule` completely so global High-Noise motion stays locked, then jointly fine-tunes `Solver_Lo` and `NeDOLatentInnerRefiner` (`K = 4` analytical-gradient inner iterations) on real DAgger + teacher trajectories through the frozen 16-ch `AutoencoderKLWan` VAE and frozen `VGG16PerceptualTextureLoss` (`relu1_2..relu4_3` + Local Patch Gram + relative variance + temporal consistency).
    * **Stage 5 — Head-to-Head Unseen Evaluation ([`outputs/wan22_a14b_fp8_v2_eval.json`](file:///mnt/disk2/deflow/outputs/wan22_a14b_fp8_v2_eval.json)):**
@@ -1026,7 +1087,7 @@ Evaluating all 10 RTX 4080 Wan2.2-A14B DAVIS/synthetic cases sorted by natural T
 
 1. **Strong Motion-Complexity Correlation ($r = -0.707$ PSNR, $+0.604$ RMSE):**
    - **Slow/simple transitions** (`lab-coat` `16:9` / `9:16`, `fdiff = 2.5–4.6 px/f`): Rectified-flow trajectories are nearly linear; `Teacher 40st` stays crisp (`sharpRet = 1.14–1.25`) and 8-step `v2.1` achieves **`24.3–28.0 dB` (`RMSE 0.072–0.136`, `VGG 0.36–0.47`)**.
-   - **Fast/complex actions** (`dog`, `parkour`, `65f` walk, `fdiff = 11.2–32.2 px/f`): Even **`Teacher 40st` itself softens (`sharpRet = 0.38–0.64`)**, and high trajectory curvature $\kappa(\sigma) = \|dv_\theta/d\sigma\|$ leaves large 8-step truncation error (`RMSE 0.31–0.46`, `16.1–19.6 dB`, `VGG 0.94–1.39` — visibly blurrier with motion artifacts).
+   - **Fast/complex actions** (`dog`, `parkour`, `65f` walk, `fdiff = 11.2–32.2 px/f`): Even **`Teacher 40st` itself softens (`sharpRet = 0.38–0.64`)**, and high trajectory curvature $\kappa(\sigma) = \lVert dv_\theta/d\sigma\rVert$ leaves large 8-step truncation error (`RMSE 0.31–0.46`, `16.1–19.6 dB`, `VGG 0.94–1.39` — visibly blurrier with motion artifacts).
 2. **End-to-End Time-vs-Quality Reality on `480×832 65f` (Undistilled 2-NFE CFG Backbone):**
    - At `480×832 65f`, `v2.1 8st` matches rather than surpasses `UniPC 8st` (`RMSE 0.453 vs 0.457`, `16.9 vs 17.1 dB`), still leaving a wide quality gap below the 40-step Teacher.
    - Because each step requires `2 NFEs` (CFG=3.5) and dual-expert swapping reloads experts (`~65–80s` overhead on swap-constrained hosts), real wall-clock time for `480×832 65f 8st` is `~176s` on RTX 5090 (`3.2×` vs `~565s` 40st) and `~300–349s` on RTX 4080 with 10-block offload (`3.8×` vs `~1,230s` 40st). Increasing steps to `12–16` to recover fast-motion sharpness pushes wall-clock time to `423s+` (`~2×` speedup), erasing much of the practical benefit.
@@ -1043,7 +1104,7 @@ To address the undistilled 2-NFE ceiling (Sec. 13.4) and test whether external l
 1. **Step Distillation (Trajectory Straightening, `40 → 4` steps):** Unlike `NeDO-Solver` (which keeps the 14B DiT frozen and learns a smarter integrator over the *same* curved vector field), Distribution Matching Distillation (DMD / DMD2) modifies the 14B vector field itself via low-rank adapters $y = W_{\text{FP8}} x + \frac{\alpha}{r} B(Ax)$ so a 4-hop rollout at fixed anchors $\sigma \in \{1.0, 0.9375, 0.8333, 0.625, 0.0\}$ (`flow_shift = 5.0`, `2 Hi + 2 Lo`) matches the distribution of crisp 40-step videos.
 2. **CFG Distillation (`2 NFEs/step → 1 NFE/step`):** The LoRA bakes Classifier-Free Guidance directly into a single conditional pass (`CFG = 1.0`), immediately cutting DiT evaluations in half (`4 NFEs` total vs. `80 NFEs` for 40-step `CFG=3.5` Teacher = **`20×` NFE reduction**).
 3. **Critical Engineering Finding — Lossless BF16 Runtime Adapter vs. FP8 Re-Quantization:**
-   - Auditing all 400 LoRA layers revealed median relative weight delta $\|\Delta W\| / \|W\| = \mathbf{0.068\%}$ (`max = 0.453%`), whereas re-quantizing $W + \Delta W$ back into per-tensor `FP8 E4M3` introduces **`2.59%` relative quantization noise — `38×` larger than the LoRA delta**, wiping out the distilled LoRA signal while adding ~55s of fusion overhead.
+   - Auditing all 400 LoRA layers revealed median relative weight delta $\lVert\Delta W\rVert / \lVert W\rVert = 0.068\%$ (`max = 0.453%`), whereas re-quantizing $W + \Delta W$ back into per-tensor `FP8 E4M3` introduces **`2.59%` relative quantization noise — `38×` larger than the LoRA delta**, wiping out the distilled LoRA signal while adding ~55s of fusion overhead.
    - Replacing in-place FP8 fusion with a **lossless BF16 runtime residual branch** (`attach_lora_to_fp8_expert` on `FP8ScaledLinear`, `~0.61 GB` BF16, `0.7s` attach time, auto-offloaded per transformer block) preserved 100% of the LoRA signal (verified on `parkour 9:16 17f`: Laplacian sharpness jumped `165.3 → 213.2 (Euler) / 222.6 (UniPC)`, motion `fdiff 8.92 → 15.83–16.12`; `strength=4.0/8.0` degraded into washout/static, confirming `strength=1.0, shift=5.0` is exact).
    - **Host-RAM Optimization:** On 30 GB host-RAM machines, preloading both 14.3 GB FP8 experts into CPU RAM (`28.6+ GB`) caused Linux SSD swap stalls (~75s/swap). Switching the 16 GB RTX 4080 path to **lazy single-expert loading** (load High → run High → free → load Low → run Low) keeps host RAM `< 15 GB` with zero swap thrashing.
 
@@ -1069,11 +1130,23 @@ To address the undistilled 2-NFE ceiling (Sec. 13.4) and test whether external l
 To quantify globally **(a) how much fine detail a video model can generate ("Granularity")** and **(b) how many turns / NFEs must be traveled to extract it ("Curvature")**, we formulate four measurable global invariants over a trajectory $z_1 \to z_0$ with velocities $v_k$ and noise schedule $\sigma_k$:
 
 1. **Path Tortuosity ($\tau \ge 1$):** Ratio of total odometer path length to straight-line chord distance:
-   $$\tau \;=\; \frac{\sum_{k=0}^{N-1} \|z_{k+1} - z_k\|_2}{\|z_0 - z_1\|_2}$$
+
+   ```math
+   \tau \;=\; \frac{\sum_{k=0}^{N-1} \lVert z_{k+1} - z_k\rVert_2}{\lVert z_0 - z_1\rVert_2}
+   ```
+
 2. **Normalized Rectified-Flow Straightness Error ($S_{\text{rel}} \ge 0$, Liu et al.):** Step-weighted squared velocity deviation from the constant chord $(z_1 - z_0)$:
-   $$S_{\text{rel}} \;=\; \frac{\sum_{k=0}^{N-1} w_k \,\|(z_1 - z_0) - v_k\|_2^2}{\|z_1 - z_0\|_2^2}, \qquad w_k = \frac{|\sigma_k - \sigma_{k+1}|}{\sum_j |\sigma_j - \sigma_{j+1}|}$$
+
+   ```math
+   S_{\text{rel}} \;=\; \frac{\sum_{k=0}^{N-1} w_k \,\lVert(z_1 - z_0) - v_k\rVert_2^2}{\lVert z_1 - z_0\rVert_2^2}, \qquad w_k = \frac{|\sigma_k - \sigma_{k+1}|}{\sum_j |\sigma_j - \sigma_{j+1}|}
+   ```
+
 3. **Total Integrated Curvature Budget ($\mathcal{K}_{\text{total}}$) & Turning Angle ($\theta_k$):**
-   $$\mathcal{K}_{\text{total}} \;=\; \frac{\sum_{k=1}^{N-1} \|v_k - v_{k-1}\|_2}{\|z_1 - z_0\|_2}, \qquad \theta_k = \arccos\!\left(\frac{\langle v_k, v_{k-1} \rangle}{\|v_k\|_2 \|v_{k-1}\|_2}\right)$$
+
+   ```math
+   \mathcal{K}_{\text{total}} \;=\; \frac{\sum_{k=1}^{N-1} \lVert v_k - v_{k-1}\rVert_2}{\lVert z_1 - z_0\rVert_2}, \qquad \theta_k = \arccos\!\left(\frac{\langle v_k, v_{k-1} \rangle}{\lVert v_k\rVert_2 \lVert v_{k-1}\rVert_2}\right)
+   ```
+
    By classical order-$p$ ODE truncation theory, the minimum steps to reach error $\epsilon$ scales directly with integrated curvature: $N_{\min}(\epsilon) \propto (\mathcal{K}_{\text{total}} / \epsilon)^{1/p}$.
 4. **Frequency-Decomposed Curvature ($\mathcal{K}_{\text{LF}}(\sigma)$ vs. $\mathcal{K}_{\text{HF}}(\sigma)$) & Radial PSD Granularity ($E_{\text{HF}}$):**
    Since clean-forecast drift satisfies $\frac{d\hat{z}_0}{d\sigma} = -\sigma \frac{dv}{d\sigma}$, splitting $\Delta \hat{z}_0(k) = \hat{z}_{0,k} - \hat{z}_{0,k-1}$ via 2D FFT at radial cutoff $0.25\,f_{\text{Nyq}}$ isolates how much curvature is spent on **macro structure ($\mathcal{K}_{\text{LF}}$)** vs. **fine detail ($\mathcal{K}_{\text{HF}}$)**. On decoded RGB frames, **Radial Power Spectral Density** $P(f)$ and **High-Frequency Energy Ratio** $E_{\text{HF}} = \sum_{f > 0.125} P(f) / \sum_{f > 0} P(f)$—normalized against the exact **3D VAE Granularity Ceiling** `VAE.decode(VAE.encode(real_video))`—define the model's true **Granularity–Travel Cost Frontier** (`outputs/granularity_curvature_frontier.png`).

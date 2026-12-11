@@ -1837,6 +1837,13 @@ def _render_md_inline(text: str) -> str:
             (r"\mathcal{K}", "&#119974;"),
             (r"S_{\text{rel}}", "<i>S</i><sub>rel</sub>"),
             (r"\Delta \hat{z}_0(k)", "&Delta;<i>z&#770;</i><sub>0</sub>(<i>k</i>)"),
+            (r"\lVert\Delta z_k\rVert", "&#8214;&Delta;<i>z</i><sub>k</sub>&#8214;"),
+            (r"\lVert \Delta z_k\rVert", "&#8214;&Delta;<i>z</i><sub>k</sub>&#8214;"),
+            (r"\lVert\Delta \hat{v}_k\rVert", "&#8214;&Delta;<i>v&#770;</i><sub>k</sub>&#8214;"),
+            (r"\lVert \Delta \hat{v}_k\rVert", "&#8214;&Delta;<i>v&#770;</i><sub>k</sub>&#8214;"),
+            (r"\lVert\Delta z\rVert", "&#8214;&Delta;<i>z</i>&#8214;"),
+            (r"\lVert", "&#8214;"),
+            (r"\rVert", "&#8214;"),
             (r"\|\Delta z_k\|", "&#8214;&Delta;<i>z</i><sub>k</sub>&#8214;"),
             (r"\|\Delta \hat{v}_k\|", "&#8214;&Delta;<i>v&#770;</i><sub>k</sub>&#8214;"),
             (r"\sum_k", "&sum;<sub>k</sub>"),
@@ -1853,6 +1860,7 @@ def _render_md_inline(text: str) -> str:
         ]
         for a, b in reps:
             expr = expr.replace(a, b)
+        expr = re.sub(r"\\mathbf\{([^}]+)\}", r"<b>\1</b>", expr)
         return f"<span style='font-family:Georgia,serif'>{expr}</span>"
 
     s = re.sub(r"\$([^$]+)\$", _fmt_math, s)
