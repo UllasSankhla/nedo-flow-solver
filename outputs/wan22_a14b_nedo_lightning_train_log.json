@@ -1,0 +1,125 @@
+{
+  "gpu": "NVIDIA GeForce RTX 4080",
+  "runs": {
+    "ltx_3st_inspan": {
+      "elapsed_sec": 41.4,
+      "best": {
+        "val_rmse": 0.1839,
+        "euler_same_sig_rmse": 0.1888,
+        "iter": 600,
+        "learned_sigmas": [
+          1.0,
+          0.9738,
+          0.9,
+          0.0
+        ]
+      },
+      "param_counts": {
+        "solver_hi": 19888,
+        "solver_lo": 26096,
+        "inner_refiner": 0,
+        "sigma_sched": 3,
+        "total": 45987,
+        "active_per_step": 26096
+      }
+    },
+    "ltx_4st_inspan": {
+      "elapsed_sec": 42.8,
+      "best": {
+        "val_rmse": 0.0795,
+        "euler_same_sig_rmse": 0.0943,
+        "iter": 800,
+        "learned_sigmas": [
+          1.0,
+          0.9698,
+          0.9,
+          0.6489,
+          0.0
+        ]
+      },
+      "param_counts": {
+        "solver_hi": 19888,
+        "solver_lo": 26096,
+        "inner_refiner": 0,
+        "sigma_sched": 4,
+        "total": 45988,
+        "active_per_step": 26096
+      }
+    },
+    "ltx_3st_full_off": {
+      "elapsed_sec": 247.0,
+      "best": {
+        "val_rmse": 0.184,
+        "euler_same_sig_rmse": 0.1888,
+        "iter": 1800,
+        "learned_sigmas": [
+          1.0,
+          0.9723,
+          0.9,
+          0.0
+        ]
+      },
+      "param_counts": {
+        "solver_hi": 3755234,
+        "solver_lo": 3761442,
+        "inner_refiner": 0,
+        "sigma_sched": 3,
+        "total": 7516679,
+        "active_per_step": 3761442
+      }
+    },
+    "ltx_4st_full_off": {
+      "elapsed_sec": 316.1,
+      "best": {
+        "val_rmse": 0.0805,
+        "euler_same_sig_rmse": 0.0944,
+        "iter": 800,
+        "learned_sigmas": [
+          1.0,
+          0.9658,
+          0.9,
+          0.6506,
+          0.0
+        ]
+      },
+      "param_counts": {
+        "solver_hi": 3755234,
+        "solver_lo": 3761442,
+        "inner_refiner": 0,
+        "sigma_sched": 4,
+        "total": 7516680,
+        "active_per_step": 3761442
+      }
+    },
+    "ltx_3st_full_dag": {
+      "elapsed_sec": 268.6,
+      "best": {
+        "val_rmse": 0.2014,
+        "euler_same_sig_rmse": 0.1888,
+        "iter": 600,
+        "learned_sigmas": [
+          1.0,
+          0.9723,
+          0.9,
+          0.0
+        ]
+      }
+    },
+    "ltx_4st_full_dag": {
+      "elapsed_sec": 342.0,
+      "best": {
+        "val_rmse": 0.1537,
+        "euler_same_sig_rmse": 0.0944,
+        "iter": 600,
+        "learned_sigmas": [
+          1.0,
+          0.9658,
+          0.9,
+          0.6506,
+          0.0
+        ]
+      }
+    }
+  },
+  "total_min": 20.98
+}

@@ -1,0 +1,61 @@
+# ==============================================================================
+# PRIVACY GUARDRAILS — NEVER COMMIT PRIVATE LOCAL STUDIO DATA, PROMPTS, OR LOGS
+# ==============================================================================
+studio/
+cache/
+*.log
+benchmarks.jsonl
+
+# ==============================================================================
+# UPSTREAM MODELS, THIRD-PARTY CLONES, AND SEPARATE SUBPROJECTS
+# ==============================================================================
+models/
+third_party/
+nedo_llm/
+
+# ==============================================================================
+# LARGE DATASETS & BINARY WEIGHTS (HOSTED ON COMPANION HUGGING FACE HUB)
+# ==============================================================================
+data/
+checkpoints/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.bin
+*.onnx
+*.mp4
+*.gif
+*.wav
+
+# Keep all benchmark JSONs & curated public DAVIS paper figures in outputs/,
+# ignore bulk intermediate strips/clips (archived on HF Hub).
+outputs/*.png
+!outputs/granularity_curvature_frontier.png
+!outputs/granularity_vs_travel_cost_1_to_40.png
+!outputs/hybrid_physics_sharpness_analysis.png
+!outputs/nedo_solvers_density_effectiveness.png
+!outputs/wan22_a14b_fp8_v2_veff_stability.png
+!outputs/val4080_hyb_unconf_s1_labcoat_vert_352x640_17f.png
+!outputs/val4080_hyb_unconf_s1_parkour_vert_352x640_17f.png
+!outputs/val4080_hyb_unconf_s2_labcoat_vert_480x832_65f_crop.png
+!outputs/val4080_v21_s1_labcoat_land_640x352_17f.png
+!outputs/val4080_v21_s1_labcoat_vert_352x640_17f.png
+!outputs/val4080_v21_s1_parkour_land_640x352_17f.png
+!outputs/val4080_v21_s1_parkour_vert_352x640_17f.png
+!outputs/val4080_v21_s1_dog_land_640x352_17f.png
+!outputs/val4080_v21_s1_dog_vert_352x640_17f.png
+!outputs/val4080_v21_s2_labcoat_vert_480x832_65f_crop.png
+
+# ==============================================================================
+# PYTHON / IDE / OS ARTIFACTS
+# ==============================================================================
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,923 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NeDO Video Studio — Fast I2V &amp; T2V Benchmark App</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { background:#0d1117; color:#e6edf3; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; margin:0; padding:0; }
+    header { background:#161b22; border-bottom:1px solid #30363d; padding:14px 24px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; position:sticky; top:0; z-index:20; }
+    .brand { display:flex; align-items:center; gap:12px; }
+    .brand h1 { font-size:19px; margin:0; }
+    .brand .pill { background:#23863633; color:#7ee787; border:1px solid #2ea04366; font-size:11.5px; font-weight:700; padding:3px 9px; border-radius:12px; }
+    .nav-links a { color:#79c0ff; text-decoration:none; font-size:13px; font-weight:600; background:#1f6feb22; border:1px solid #388bfd55; padding:6px 12px; border-radius:6px; }
+    .nav-links a:hover { background:#1f6feb44; }
+    main { max-width:1440px; margin:0 auto; padding:20px 24px 48px; display:grid; grid-template-columns:460px 1fr; gap:22px; align-items:start; }
+    @media (max-width: 1024px) { main { grid-template-columns:1fr; } }
+    .panel { background:#161b22; border:1px solid #30363d; border-radius:12px; padding:18px 20px; }
+    .panel h2 { font-size:15.5px; margin:0 0 14px 0; color:#f0f6fc; display:flex; justify-content:space-between; align-items:center; }
+    label { display:block; font-size:12px; font-weight:600; color:#8b949e; margin:12px 0 5px 0; text-transform:uppercase; letter-spacing:0.5px; }
+    label:first-child { margin-top:0; }
+    textarea, input[type=text], input[type=number], select {
+      width:100%; background:#0d1117; color:#e6edf3; border:1px solid #30363d; border-radius:7px;
+      padding:9px 11px; font-size:13.5px; font-family:inherit;
+    }
+    textarea { resize:vertical; min-height:76px; line-height:1.45; }
+    .row2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .row3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
+    .dropzone {
+      border:2px dashed #30363d; border-radius:10px; padding:16px; text-align:center; cursor:pointer;
+      background:#0d1117; transition:border-color 0.15s, background 0.15s; position:relative;
+    }
+    .dropzone:hover, .dropzone.drag { border-color:#58a6ff; background:#0f1926; }
+    .dropzone img { max-height:170px; max-width:100%; border-radius:6px; margin-top:8px; display:none; }
+    .drop-meta { font-size:12px; color:#8b949e; margin-top:6px; }
+    .clear-img { display:none; margin-top:6px; background:#30363d; color:#e6edf3; border:none; border-radius:5px; padding:4px 10px; font-size:11.5px; cursor:pointer; }
+    .ratio-grid { display:flex; flex-wrap:wrap; gap:6px; }
+    .ratio-btn {
+      background:#0d1117; color:#c9d1d9; border:1px solid #30363d; border-radius:6px;
+      padding:6px 10px; font-size:12px; font-weight:600; cursor:pointer;
+    }
+    .ratio-btn:hover { border-color:#58a6ff; }
+    .ratio-btn.active { background:#1f6feb33; color:#79c0ff; border-color:#58a6ff; }
+    .advisor {
+      margin-top:12px; background:#0f1d2e; border:1px solid #388bfd66; border-left:4px solid #58a6ff;
+      border-radius:8px; padding:10px 12px; font-size:12.5px; line-height:1.5; color:#c9d1d9;
+    }
+    .advisor b { color:#7ee787; }
+    .gen-btn {
+      width:100%; margin-top:16px; padding:12px; font-size:15px; font-weight:700;
+      background:linear-gradient(135deg, #238636, #2ea043); color:#fff; border:none; border-radius:8px; cursor:pointer;
+    }
+    .gen-btn:hover { filter:brightness(1.08); }
+    .gen-btn:disabled { opacity:0.55; cursor:not-allowed; }
+    .status-bar {
+      margin-top:12px; padding:10px 12px; border-radius:8px; background:#0d1117; border:1px solid #30363d;
+      font-size:13px; color:#79c0ff; display:none;
+    }
+    .status-bar.err { color:#ff7b72; border-color:#f8514966; }
+    .status-bar.ok { color:#7ee787; border-color:#2ea04366; }
+    .right-col { display:flex; flex-direction:column; gap:20px; }
+    .video-stage { background:#0d1117; border:1px solid #30363d; border-radius:10px; min-height:340px; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:14px; }
+    .video-stage video { width:100%; max-height:540px; border-radius:8px; background:#000; display:none; }
+    .placeholder { color:#8b949e; font-size:14px; text-align:center; padding:40px 20px; }
+    .result-bar { width:100%; margin-top:12px; display:none; flex-wrap:wrap; gap:8px; justify-content:space-between; align-items:center; }
+    .stat-pills { display:flex; flex-wrap:wrap; gap:6px; }
+    .stat-pill { background:#161b22; border:1px solid #30363d; padding:4px 9px; border-radius:14px; font-size:12px; color:#c9d1d9; }
+    .stat-pill b { color:#7ee787; }
+    .dl-links { display:flex; gap:8px; }
+    .dl-links a { background:#1f6feb; color:#fff; text-decoration:none; padding:6px 12px; border-radius:6px; font-size:12.5px; font-weight:600; }
+    .dl-links a.sec { background:#30363d; }
+    .preview-pair { width:100%; margin-top:12px; display:none; align-items:center; gap:12px; background:#161b22; border:1px solid #30363d; border-radius:8px; padding:10px; font-size:12px; color:#8b949e; }
+    .preview-pair img { height:64px; border-radius:5px; }
+    .table-wrap { overflow-x:auto; border:1px solid #30363d; border-radius:8px; background:#0d1117; }
+    table { width:100%; border-collapse:collapse; font-size:12.5px; }
+    th { text-align:left; padding:8px 10px; background:#1c2128; color:#8b949e; border-bottom:1px solid #30363d; white-space:nowrap; }
+    td { padding:7px 10px; border-bottom:1px solid #21262d; white-space:nowrap; }
+    tr:last-child td { border-bottom:none; }
+    tr:hover td { background:#161b22; cursor:pointer; }
+    .tag-nedo { color:#7ee787; font-weight:700; }
+    .dirs-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:10px; }
+    .dir-card { background:#0d1117; border:1px solid #30363d; border-radius:8px; padding:10px 12px; font-size:12px; }
+    .dir-card .dtitle { color:#79c0ff; font-weight:700; margin-bottom:4px; }
+    .dir-card code { color:#e6edf3; font-size:11.5px; word-break:break-all; }
+    .dir-card .dstats { color:#8b949e; margin-top:5px; }
+    .quick-prompts { display:flex; flex-wrap:wrap; gap:5px; margin-top:6px; }
+    .qp { background:#21262d; color:#c9d1d9; border:none; border-radius:5px; padding:4px 8px; font-size:11px; cursor:pointer; }
+    .qp:hover { background:#30363d; color:#fff; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>NeDO Video Studio</h1>
+      <span class="pill" id="gpuPill">Detecting GPU... &bull; Spatio-Temporal NeDO-Solver</span>
+    </div>
+    <div class="nav-links" style="display:flex;align-items:center;gap:12px">
+      <button type="button" onclick="unloadVram()" style="background:#21262d;color:#e6edf3;border:1px solid #30363d;border-radius:6px;padding:5px 10px;cursor:pointer;font-size:12px;font-weight:600">Free GPU VRAM</button>
+      <a id="dashLink" href="http://localhost:8088" target="_blank">Open Research Dashboard (:8088) &rarr;</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- LEFT: Controls -->
+    <div class="panel">
+      <h2>1. Input Image &amp; Prompt</h2>
+
+      <label>Start Image (Required for I2V; Optional for T2V)</label>
+      <div class="dropzone" id="dropzone" onclick="document.getElementById('fileInput').click()">
+        <div id="dropHint">Drop an image here or <b>click to upload</b> (PNG / JPG / WebP)</div>
+        <img id="imgPreview" alt="preview" />
+        <div class="drop-meta" id="imgMeta">No image selected</div>
+        <button type="button" class="clear-img" id="clearImgBtn" onclick="event.stopPropagation(); clearImage();">Remove Image</button>
+        <input type="file" id="fileInput" accept="image/*" style="display:none" />
+      </div>
+
+      <label>Motion / Scene Prompt</label>
+      <textarea id="prompt" oninput="updateAdvisor()" placeholder="Describe how the scene should move and evolve... (For >5s clips, use 2+ sentences so each chained segment gets its own action!)">A dog walking happily forward across sunlit backyard grass beside a wooden fence, realistic natural motion, crisp fur details, smooth handheld camera</textarea>
+      <div class="quick-prompts">
+        <button type="button" class="qp" onclick="setPrompt('Natural subtle motion matching the scene, gentle camera pan, crisp photorealistic details, realistic lighting')">Subtle Natural Motion</button>
+        <button type="button" class="qp" onclick="setPrompt('Smooth cinematic drone tracking shot moving forward through the scene, crisp sharp textures, realistic sunlight')">Cinematic Tracking</button>
+        <button type="button" class="qp" onclick="setPrompt('Dynamic action motion with sharp subject movement, realistic motion blur and crisp foreground details')">Dynamic Action</button>
+      </div>
+
+      <h2 style="margin-top:18px">2. Model &amp; Solver</h2>
+      <div class="row2">
+        <div>
+          <label>Model Backbone</label>
+          <select id="modelId" onchange="onModelChange()">
+            <option value="wan22_a14b_fp8" selected>Wan2.2-I2V-A14B FP8 (2&times;14B MoE + v2.1 Multi-Bucket)</option>
+            <option value="wan22_i2v">Wan2.2-TI2V-5B I2V (48-ch, Fast 5B)</option>
+            <option value="minimax_h3">MiniMax-H3 INT8 ConvRot (33B, FL2VA I2V + T2VA)</option>
+            <option value="wan21_t2v">Wan2.1-T2V-1.3B (16-ch, Text-Only)</option>
+          </select>
+        </div>
+        <div>
+          <label>ODE Solver</label>
+          <select id="solverId" onchange="onSolverChange()">
+            <optgroup label="Full Lightning LoRA (High + Low LoRA, CFG=1.0, Fastest)">
+              <option value="lightning_4st_unipc" selected>&#9733; LightX2V 4-Step Lightning LoRA + UniPC (Recommended &mdash; 4 NFE)</option>
+              <option value="lightning_4st_euler">&#9889; LightX2V 4-Step Lightning LoRA + Euler (4 NFE Baseline)</option>
+              <option value="lightning_4st_nedo_inspan">Experimental: NeDO-Lightning 4-Step InSpan (46K, 4 NFE &mdash; Higher Contrast)</option>
+              <option value="lightning_3st_nedo_inspan">Experimental: NeDO-Lightning 3-Step InSpan (46K, 3 NFE &mdash; Faster Draft)</option>
+            </optgroup>
+            <optgroup label="Hybrid (Custom NeDO High CFG=3.5 &rarr; Lightning Low CFG=1.0)">
+              <option value="hybrid_nedo_hi_ltx_lo">&#128293; Hybrid: NeDO v2.1 Steps 1&ndash;4 (High CFG=3.5) &rarr; Lightning Steps 5&ndash;6 (Low s=0.75, 10 NFE)</option>
+              <option value="hybrid_unipc_hi_ltx_lo">Hybrid Ablation: UniPC Steps 1&ndash;4 (High CFG=3.5) &rarr; Lightning Steps 5&ndash;6 (Low s=0.75, 10 NFE)</option>
+            </optgroup>
+            <optgroup label="Non-Hybrid / Pure Undistilled (No LoRA, Full CFG=3.5)">
+              <option value="nedo_v21_full">Non-Hybrid: NeDO v2.1 Multi-Bucket (No LoRA, 8st / 16 NFE &mdash; Best Undistilled)</option>
+              <option value="nedo_v21_dagger">Non-Hybrid: NeDO v2.1 Multi-Bucket DAgger (No LoRA, Vertical Portrait)</option>
+              <option value="nedo_v21_inspan">Non-Hybrid: NeDO v2.1 InSpan (No LoRA, 46K Universal OOD Safe)</option>
+              <option value="unipc">Non-Hybrid: Official UniPC (No LoRA, Classical Baseline 8&ndash;40st)</option>
+              <option value="euler">Non-Hybrid: Classical Euler (No LoRA, Baseline)</option>
+              <option value="nedo_v2_dagger">Legacy: NeDO v2 DAgger (A14B 16:9 / H3 9.4M)</option>
+              <option value="nedo_v2_sharp">Legacy: NeDO v2 FULL (+ InnerRefiner / H3)</option>
+              <option value="nedo_sharp">Legacy: NeDO v1 + VGG-16 Sharp (279K Conv-Only)</option>
+              <option value="nedo">Legacy: NeDO v1 (Standard Latent)</option>
+            </optgroup>
+          </select>
+        </div>
+      </div>
+
+      <div id="hybridControls" style="display:none;margin-top:8px;padding:9px 11px;border-radius:8px;background:rgba(56,139,253,0.08);border:1px solid rgba(56,139,253,0.32);font-size:12px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <div style="color:#c9d1d9;line-height:1.45;flex:1;min-width:240px;">
+            <b style="color:#58a6ff;">Step Split:</b>
+            <span id="hybridStepPlan">Steps 1&ndash;4 (&sigma;: 1.0&rarr;0.90): <b>Custom NeDO v2.1</b> (High-Noise, CFG=3.5, 8 NFE) &rarr; Steps 5&ndash;6 (&sigma;: 0.90&rarr;0.0): <b>Lightning LoRA + UniPC</b> (Low-Noise, CFG=1.0, 2 NFE)</span>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <div style="min-width:130px;">
+              <label style="margin:0 0 3px 0;font-size:11px;color:#8b949e;">High-Noise Steps</label>
+              <select id="hybridHighSteps" onchange="onHybridHighStepsChange()" style="padding:5px 8px;font-size:12px;">
+                <option value="3">3 Steps (6 NFE, Faster)</option>
+                <option value="4" selected>&#9733; 4 Steps (8 NFE, Smooth 3D Turns)</option>
+                <option value="5">5 Steps (10 NFE, Extra Smooth)</option>
+                <option value="6">6 Steps (12 NFE, Max Physics)</option>
+              </select>
+            </div>
+            <div style="min-width:185px;">
+              <label style="margin:0 0 3px 0;font-size:11px;color:#8b949e;">Low-Noise LoRA Strength</label>
+              <select id="lowLoraStrength" onchange="updateHybridUI()" style="padding:5px 8px;font-size:12px;">
+                <option value="0.75" selected>&#9733; 0.75 (Calibrated Sweet Spot)</option>
+                <option value="1.00">1.00 (Full LoRA &mdash; Sharper, More Motion)</option>
+                <option value="0.60">0.60 (Calmer, Slightly Softer)</option>
+                <option value="0.50">0.50 (Soft / Blur Threshold)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row3">
+        <div>
+          <label>Steps</label>
+          <input type="number" id="numSteps" value="4" min="3" max="50" oninput="updateHybridUI(); updateAdvisor()" />
+        </div>
+        <div>
+          <label>Clip Length (sec)</label>
+          <input type="number" id="clipSec" value="2.0" min="0.5" max="20.0" step="0.5" oninput="onClipSecChange()" />
+        </div>
+        <div>
+          <label>Frames (4k+1)</label>
+          <input type="number" id="numFrames" value="33" min="9" max="321" step="4" oninput="onFramesChange()" />
+        </div>
+      </div>
+      <div class="quick-prompts" style="margin-top:6px;align-items:center">
+        <span style="font-size:11px;color:#8b949e;margin-right:2px">Length:</span>
+        <button type="button" class="qp" onclick="setClipSec(2)">2s</button>
+        <button type="button" class="qp" onclick="setClipSec(4)">4s</button>
+        <button type="button" class="qp" onclick="setClipSec(6)">6s</button>
+        <button type="button" class="qp" onclick="setClipSec(8)">8s</button>
+        <button type="button" class="qp" onclick="setClipSec(10)">10s</button>
+        <button type="button" class="qp" onclick="setClipSec(12)">12s</button>
+        <span style="margin-left:auto;font-size:11px;color:#8b949e">Seed:</span>
+        <input type="number" id="seed" value="42" style="width:76px;padding:3px 6px;font-size:12px" />
+      </div>
+
+      <h2 style="margin-top:18px">3. Aspect Ratio, Downscale &amp; Upscale</h2>
+
+      <label>Flexible Aspect Ratio</label>
+      <div class="ratio-grid" id="ratioGrid">
+        <button type="button" class="ratio-btn" data-ratio="auto" onclick="selectRatio('auto')">Auto (Match Image)</button>
+        <button type="button" class="ratio-btn active" data-ratio="16:9" onclick="selectRatio('16:9')">16:9 Wide</button>
+        <button type="button" class="ratio-btn" data-ratio="9:16" onclick="selectRatio('9:16')">9:16 Vertical</button>
+        <button type="button" class="ratio-btn" data-ratio="4:3" onclick="selectRatio('4:3')">4:3 Classic</button>
+        <button type="button" class="ratio-btn" data-ratio="5:4" onclick="selectRatio('5:4')">5:4 (1280&times;1024)</button>
+        <button type="button" class="ratio-btn" data-ratio="1:1" onclick="selectRatio('1:1')">1:1 Square</button>
+        <button type="button" class="ratio-btn" data-ratio="21:9" onclick="selectRatio('21:9')">21:9 Cinema</button>
+      </div>
+
+      <div class="row2">
+        <div>
+          <label>Generation Size Tier</label>
+          <select id="sizeTier" onchange="applySizeTier()">
+            <option value="fast">Ultra-Fast Draft (~1.5&ndash;2.5s)</option>
+            <option value="ideal" selected>&#9733; Ideal Sweet Spot (Recommended)</option>
+            <option value="high">High Detail (Slower)</option>
+            <option value="custom">Custom W &times; H</option>
+          </select>
+        </div>
+        <div>
+          <label>Input Image Downscale Fit</label>
+          <select id="fitMode">
+            <option value="crop" selected>Center-Crop &amp; Downscale (Lanczos)</option>
+            <option value="pad">Letterbox / Pad (Keep Full Frame)</option>
+            <option value="stretch">Exact Stretch to Target</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row2">
+        <div>
+          <label>Gen Width (32px-aligned)</label>
+          <input type="number" id="genW" value="832" step="32" min="256" max="1280" oninput="onCustomDim()" />
+        </div>
+        <div>
+          <label>Gen Height (32px-aligned)</label>
+          <input type="number" id="genH" value="480" step="32" min="256" max="1280" oninput="onCustomDim()" />
+        </div>
+      </div>
+
+      <div class="row2">
+        <div>
+          <label>Optional Post-Gen Upscale</label>
+          <select id="upscaleMode" onchange="onUpscaleChange()">
+            <option value="none" selected>None (1.0&times; Native)</option>
+            <option value="1.5x">1.5&times; Crisp Lanczos + Luma Sharpen</option>
+            <option value="2.0x">2.0&times; Crisp Lanczos + Luma Sharpen</option>
+            <option value="1280x1024">Exact 1280&times;1024</option>
+            <option value="1920x1080">Exact 1920&times;1080 (1080p)</option>
+            <option value="custom">Custom Output Size</option>
+          </select>
+        </div>
+        <div>
+          <label>Playback FPS</label>
+          <select id="fps" onchange="onFpsChange()">
+            <option value="12">12 fps</option>
+            <option value="16" selected>16 fps</option>
+            <option value="24">24 fps</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row2" id="customUpRow" style="display:none">
+        <div>
+          <label>Upscale Width</label>
+          <input type="number" id="customUpW" value="1280" step="16" min="256" max="2560" oninput="updateAdvisor()" />
+        </div>
+        <div>
+          <label>Upscale Height</label>
+          <input type="number" id="customUpH" value="1024" step="16" min="256" max="2560" oninput="updateAdvisor()" />
+        </div>
+      </div>
+
+      <div class="advisor" id="advisorBox"></div>
+
+      <button type="button" class="gen-btn" id="genBtn" onclick="startGeneration()">Generate Video</button>
+      <div class="status-bar" id="statusBar"></div>
+    </div>
+
+    <!-- RIGHT: Player, Benchmarks, Directories -->
+    <div class="right-col">
+      <div class="panel">
+        <h2>Generated Video Output <span id="outMetaTag" style="font-size:12px;color:#8b949e;font-weight:400">Ready</span></h2>
+        <div class="video-stage">
+          <div class="placeholder" id="videoPlaceholder">
+            Upload an image + enter a prompt on the left, pick your ratio &amp; optional upscaler, and click <b>Generate Video</b>.<br><br>
+            Tip: Try <b>Wan2.2-TI2V-5B I2V + NeDO-Solver (8 steps)</b> at the <b>&#9733; Ideal Sweet Spot (832&times;480)</b> for ~4.5s generation, then switch to <b>Official UniPC (8st or 50st)</b> to benchmark side-by-side!
+          </div>
+          <video id="videoPlayer" controls autoplay loop muted playsinline></video>
+          <div class="result-bar" id="resultBar">
+            <div class="stat-pills" id="statPills"></div>
+            <div class="dl-links">
+              <a id="dlMp4" href="#" download>Download MP4</a>
+              <a id="dlGif" href="#" class="sec" download>Download GIF</a>
+            </div>
+          </div>
+          <div class="preview-pair" id="resizedPreviewBar">
+            <img id="resizedThumb" alt="resized input" />
+            <div id="resizedCaption"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Benchmark History <span style="font-size:12px;color:#8b949e;font-weight:400">(Click any row to replay)</span></h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Model</th>
+                <th>Solver</th>
+                <th>Steps</th>
+                <th>Input &rarr; Gen &rarr; Out</th>
+                <th>Frames</th>
+                <th>DiT</th>
+                <th>VAE</th>
+                <th>Upscale</th>
+                <th>Total</th>
+              </tr>
+            </thead>
+            <tbody id="benchBody">
+              <tr><td colspan="10" style="color:#8b949e">No runs yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Cleanup Directories &amp; Storage</h2>
+        <div class="dirs-grid" id="dirsGrid"></div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // Point research dashboard link dynamically to same hostname on port 8088
+    document.getElementById('dashLink').href = `http://${location.hostname}:8088`;
+
+    const RATIO_PRESETS = {
+      '16:9': { fast: [640, 352], ideal: [832, 480], high: [1024, 576] },
+      '9:16': { fast: [352, 640], ideal: [480, 832], high: [576, 1024] },
+      '4:3':  { fast: [512, 384], ideal: [640, 480], high: [768, 576] },
+      '5:4':  { fast: [512, 416], ideal: [640, 512], high: [800, 640] },
+      '1:1':  { fast: [448, 448], ideal: [576, 576], high: [704, 704] },
+      '21:9': { fast: [768, 320], ideal: [896, 384], high: [1056, 448] },
+    };
+
+    let selectedFile = null;
+    let origImgW = null;
+    let origImgH = null;
+    let currentRatio = '16:9';
+
+    function snap32(v, lo = 256, hi = 1280) {
+      return Math.max(lo, Math.min(hi, Math.round(v / 32) * 32));
+    }
+
+    function setPrompt(txt) {
+      document.getElementById('prompt').value = txt;
+    }
+
+    // Drag & drop + file picker
+    const dz = document.getElementById('dropzone');
+    const fi = document.getElementById('fileInput');
+    dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+    dz.addEventListener('drop', e => {
+      e.preventDefault(); dz.classList.remove('drag');
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+    });
+    fi.addEventListener('change', () => { if (fi.files[0]) handleFile(fi.files[0]); });
+
+    function handleFile(file) {
+      selectedFile = file;
+      const url = URL.createObjectURL(file);
+      const img = document.getElementById('imgPreview');
+      img.onload = () => {
+        origImgW = img.naturalWidth;
+        origImgH = img.naturalHeight;
+        document.getElementById('imgMeta').textContent = `${file.name} — Original: ${origImgW}×${origImgH} (ratio ${(origImgW/origImgH).toFixed(2)})`;
+        document.getElementById('clearImgBtn').style.display = 'inline-block';
+        if (currentRatio === 'auto') applySizeTier();
+        else updateAdvisor();
+      };
+      img.src = url;
+      img.style.display = 'inline-block';
+      document.getElementById('dropHint').style.display = 'none';
+    }
+
+    function clearImage() {
+      selectedFile = null; origImgW = null; origImgH = null; fi.value = '';
+      document.getElementById('imgPreview').style.display = 'none';
+      document.getElementById('dropHint').style.display = 'block';
+      document.getElementById('imgMeta').textContent = 'No image selected';
+      document.getElementById('clearImgBtn').style.display = 'none';
+      updateAdvisor();
+    }
+
+    function selectRatio(r) {
+      currentRatio = r;
+      document.querySelectorAll('.ratio-btn').forEach(b => b.classList.toggle('active', b.dataset.ratio === r));
+      if (document.getElementById('sizeTier').value === 'custom') {
+        document.getElementById('sizeTier').value = 'ideal';
+      }
+      applySizeTier();
+    }
+
+    function applySizeTier() {
+      const tier = document.getElementById('sizeTier').value;
+      if (tier === 'custom') { updateAdvisor(); return; }
+      let w = 832, h = 480;
+      if (currentRatio === 'auto' && origImgW && origImgH) {
+        const targetArea = tier === 'fast' ? (640 * 352) : (tier === 'high' ? (1024 * 576) : (832 * 480));
+        const ar = origImgW / origImgH;
+        w = snap32(Math.sqrt(targetArea * ar));
+        h = snap32(Math.sqrt(targetArea / ar));
+      } else {
+        const key = currentRatio === 'auto' ? '16:9' : currentRatio;
+        [w, h] = RATIO_PRESETS[key][tier];
+      }
+      document.getElementById('genW').value = w;
+      document.getElementById('genH').value = h;
+      updateAdvisor();
+    }
+
+    function onCustomDim() {
+      document.getElementById('sizeTier').value = 'custom';
+      updateAdvisor();
+    }
+
+    function onUpscaleChange() {
+      document.getElementById('customUpRow').style.display =
+        document.getElementById('upscaleMode').value === 'custom' ? 'grid' : 'none';
+      updateAdvisor();
+    }
+
+    let activeGpuLabel = 'GPU';
+    let gpuSpeedFactor = 1.0;
+
+    async function unloadVram() {
+      const r = await fetch('/api/unload', { method: 'POST' });
+      const d = await r.json();
+      const sb = document.getElementById('statusBar');
+      sb.style.display = 'block';
+      sb.className = 'status-bar ok';
+      sb.textContent = `GPU VRAM freed (${d.free_gb} / ${d.total_gb} GB free on ${activeGpuLabel})`;
+    }
+
+    function snapFrames4k1(raw, modelId) {
+      const maxF = modelId === 'wan21_t2v' ? 121 : 321;
+      const clamped = Math.max(9, Math.min(maxF, Math.round(raw)));
+      return Math.max(9, Math.min(maxF, Math.round((clamped - 1) / 4) * 4 + 1));
+    }
+
+    function setClipSec(sec) {
+      document.getElementById('clipSec').value = sec.toFixed(1);
+      onClipSecChange();
+    }
+
+    function onClipSecChange() {
+      const m = document.getElementById('modelId').value;
+      const fps = parseInt(document.getElementById('fps').value || 16);
+      const sec = Math.max(0.5, Math.min(20.0, parseFloat(document.getElementById('clipSec').value || 2.0)));
+      const f = snapFrames4k1(sec * fps + 1, m);
+      document.getElementById('numFrames').value = f;
+      updateAdvisor();
+    }
+
+    function onFramesChange() {
+      const m = document.getElementById('modelId').value;
+      const fps = parseInt(document.getElementById('fps').value || 16);
+      const raw = parseInt(document.getElementById('numFrames').value || 33);
+      const f = snapFrames4k1(raw, m);
+      document.getElementById('clipSec').value = ((f - 1) / fps).toFixed(1);
+      updateAdvisor();
+    }
+
+    function onFpsChange() {
+      onClipSecChange();
+    }
+
+    function splitPromptForSegments(promptText, nSegs) {
+      const text = (promptText || '').trim();
+      if (nSegs <= 1 || !text) return Array(Math.max(1, nSegs)).fill(text);
+      let units = text.split(/(?<=[.!?])(?:\s+|(?=[A-Z]))|\n+/).map(s => s.trim()).filter(Boolean);
+      const clausePatterns = [
+        /;\s+/i,
+        /,\s*(?=(?:then|next|afterwards|finally)\b)/i,
+        /\s+and\s+then\s+/i,
+        /,\s*(?=(?:she|he|they|it|the\s+\w+|a\s+\w+)\s+[a-z])/i,
+        /\s+and\s+(?=(?:starts?|begins?|walks?|turns?|stops?|stands?|gets?|runs?|jumps?|poses?|looks?|smiles?|waves?|lands?|sits?|moves?)\b)/i,
+      ];
+      while (units.length < nSegs) {
+        let bestIdx = -1, bestPair = null, bestLen = 0;
+        for (let idx = 0; idx < units.length; idx++) {
+          const u = units[idx];
+          if (u.length <= bestLen) continue;
+          for (const pat of clausePatterns) {
+            const mHit = pat.exec(u);
+            if (mHit) {
+              const left = u.slice(0, mHit.index).replace(/^[\s,;]+|[\s,;]+$/g, '');
+              const right = u.slice(mHit.index + mHit[0].length).replace(/^[\s,;]+|[\s,;]+$/g, '');
+              if (left.split(/\s+/).length >= 3 && right.split(/\s+/).length >= 3) {
+                bestIdx = idx;
+                bestPair = [left, right];
+                bestLen = u.length;
+                break;
+              }
+            }
+          }
+        }
+        if (bestIdx < 0 || !bestPair) break;
+        units = [...units.slice(0, bestIdx), bestPair[0], bestPair[1], ...units.slice(bestIdx + 1)];
+      }
+
+      const contLock = 'Same background, lighting, and subject: ';
+      const m = units.length;
+      if (m >= nSegs) {
+        const base = Math.floor(m / nSegs), rem = m % nSegs;
+        const out = [];
+        let idx = 0;
+        for (let i = 0; i < nSegs; i++) {
+          const cnt = base + (i < rem ? 1 : 0);
+          const chunk = units.slice(idx, idx + cnt).join(' ');
+          out.push(i === 0 ? chunk : contLock + chunk);
+          idx += cnt;
+        }
+        return out;
+      }
+
+      const midBridges = [
+        'Continue the ongoing motion smoothly in the exact same background, lighting, and setting without resetting or looping.',
+        'Maintain steady continuous motion from the current pose in the exact same background, lighting, and setting.',
+        'Carry the motion forward naturally in the exact same background, lighting, and setting without repeating.',
+      ];
+      if (m === 1) {
+        const out = [units[0]];
+        for (let i = 1; i < nSegs - 1; i++) out.push(midBridges[(i - 1) % midBridges.length]);
+        out.push('Complete the motion naturally to a steady finish in the exact same background, lighting, and setting.');
+        return out;
+      }
+
+      const head = units.slice(0, -1);
+      const out = [];
+      for (let i = 0; i < nSegs - 1; i++) {
+        if (i < head.length) {
+          out.push(i === 0 ? head[i] : contLock + head[i]);
+        } else {
+          out.push(midBridges[(i - head.length) % midBridges.length]);
+        }
+      }
+      out.push(contLock + units[units.length - 1]);
+      return out;
+    }
+
+    function escHtml(s) {
+      return (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function onModelChange() {
+      const m = document.getElementById('modelId').value;
+      const solver = document.getElementById('solverId');
+      if (m === 'minimax_h3') {
+        document.getElementById('numSteps').value = 6;
+        if (solver.value === 'unipc' || solver.value === 'nedo' || solver.value === 'nedo_sharp' || solver.value.startsWith('nedo_v21_') || solver.value.startsWith('lightning_')) solver.value = 'nedo_v2_dagger';
+      } else if (m === 'wan22_a14b_fp8') {
+        if (!solver.value.startsWith('lightning_') && !solver.value.startsWith('nedo_v21_') && !solver.value.startsWith('hybrid_')) solver.value = 'lightning_4st_unipc';
+        const nHiDef = parseInt(document.getElementById('hybridHighSteps')?.value || 4);
+        document.getElementById('numSteps').value = solver.value.startsWith('hybrid_') ? (nHiDef + 2) : (solver.value.startsWith('lightning_') ? 4 : 8);
+        const fm = document.getElementById('fitMode');
+        if (fm && fm.value === 'pad') fm.value = 'crop';
+      } else if (solver.value === 'nedo' || solver.value === 'nedo_sharp' || solver.value.startsWith('nedo_v2') || solver.value.startsWith('lightning_') || solver.value.startsWith('hybrid_')) {
+        if (solver.value.startsWith('nedo_v2') || solver.value.startsWith('lightning_') || solver.value.startsWith('hybrid_')) solver.value = 'nedo_sharp';
+        document.getElementById('numSteps').value = m === 'wan22_i2v' ? 8 : 10;
+      }
+      updateHybridUI();
+      updateAdvisor();
+    }
+
+    function onHybridHighStepsChange() {
+      const nHi = parseInt(document.getElementById('hybridHighSteps').value || 4);
+      document.getElementById('numSteps').value = nHi + 2;
+      updateHybridUI();
+      updateAdvisor();
+    }
+
+    function updateHybridUI() {
+      const s = document.getElementById('solverId').value;
+      const box = document.getElementById('hybridControls');
+      const isHyb = (s === 'hybrid_nedo_hi_ltx_lo' || s === 'hybrid_unipc_hi_ltx_lo');
+      if (!box) return;
+      box.style.display = isHyb ? 'block' : 'none';
+      if (isHyb) {
+        const nHi = parseInt(document.getElementById('hybridHighSteps')?.value || 4);
+        const st = Math.max(nHi + 2, parseInt(document.getElementById('numSteps').value || (nHi + 2)));
+        const nLo = Math.max(2, st - nHi);
+        const lstr = document.getElementById('lowLoraStrength').value;
+        const hiLbl = s === 'hybrid_nedo_hi_ltx_lo' ? '<b>Custom NeDO v2.1</b>' : '<b>Classical UniPC</b>';
+        document.getElementById('hybridStepPlan').innerHTML =
+          `Steps 1&ndash;${nHi} (&sigma;: 1.00&rarr;0.90): ${hiLbl} (High-Noise, No LoRA, CFG=3.5, ${2 * nHi} NFE) &rarr; ` +
+          `Steps ${nHi + 1}&ndash;${nHi + nLo} (&sigma;: 0.90&rarr;0.00): <b>Lightning LoRA s=${lstr} + UniPC</b> (Low-Noise, CFG=1.0, ${nLo} NFE) = <b>${2 * nHi + nLo} NFEs</b>`;
+      }
+    }
+
+    function onSolverChange() {
+      const s = document.getElementById('solverId').value;
+      const m = document.getElementById('modelId').value;
+      if (s === 'hybrid_nedo_hi_ltx_lo' || s === 'hybrid_unipc_hi_ltx_lo') {
+        const nHi = parseInt(document.getElementById('hybridHighSteps')?.value || 4);
+        document.getElementById('numSteps').value = nHi + 2;
+      } else if (s === 'lightning_3st_nedo_inspan') {
+        document.getElementById('numSteps').value = 3;
+      } else if (s.startsWith('lightning_')) {
+        document.getElementById('numSteps').value = 4;
+      } else if (s.startsWith('nedo_v21_')) {
+        document.getElementById('numSteps').value = 8;
+      } else if (s === 'nedo' || s === 'nedo_sharp') {
+        document.getElementById('numSteps').value = m === 'minimax_h3' ? 6 : (m === 'wan21_t2v' ? 10 : 8);
+      }
+      updateHybridUI();
+      updateAdvisor();
+    }
+
+    function updateAdvisor() {
+      const m = document.getElementById('modelId').value;
+      const s = document.getElementById('solverId').value;
+      const w = parseInt(document.getElementById('genW').value || 832);
+      const h = parseInt(document.getElementById('genH').value || 480);
+      const f = snapFrames4k1(parseInt(document.getElementById('numFrames').value || 33), m);
+      const fps = parseInt(document.getElementById('fps').value || 16);
+      const durSec = ((f - 1) / fps).toFixed(1);
+      const st = parseInt(document.getElementById('numSteps').value || 8);
+      const up = document.getElementById('upscaleMode').value;
+
+      // Mirror backend segment planner for accurate long-clip timing
+      const maxSingle = m === 'minimax_h3' ? 97 : (m === 'wan21_t2v' ? 121 : 81);
+      let segs = [Math.min(f, maxSingle)];
+      if (f > maxSingle && m !== 'wan21_t2v') {
+        const segCap = m === 'minimax_h3' ? 81 : 65;
+        const stepNet = segCap - 1;
+        const nSegs = Math.max(2, Math.ceil((f - 1) / stepNet));
+        segs = [];
+        let remNet = f - 1;
+        for (let i = 0; i < nSegs; i++) {
+          let wNet = Math.max(16, Math.min(stepNet, Math.round(remNet / (nSegs - i) / 4) * 4));
+          if (i === nSegs - 1) wNet = Math.max(8, Math.min(stepNet, Math.round(remNet / 4) * 4));
+          segs.push(wNet + 1);
+          remNet = Math.max(0, remNet - wNet);
+        }
+      }
+
+      let outW = w, outH = h;
+      if (up === '1.5x') { outW = Math.round(w * 1.5 / 2) * 2; outH = Math.round(h * 1.5 / 2) * 2; }
+      else if (up === '2.0x') { outW = w * 2; outH = h * 2; }
+      else if (up === '1280x1024') { outW = 1280; outH = 1024; }
+      else if (up === '1920x1080') { outW = 1920; outH = 1080; }
+      else if (up === 'custom') {
+        outW = parseInt(document.getElementById('customUpW').value || 1280);
+        outH = parseInt(document.getElementById('customUpH').value || 1024);
+      }
+
+      // Calibrated RTX 5090 DiT time estimate summed across segments
+      let totalDit = 0;
+      for (const sf of segs) {
+        const tLat = Math.floor((sf - 1) / 4) + 1;
+        let stepSec = 0.55;
+        if (m === 'wan22_i2v') {
+          const toks = tLat * (h / 32) * (w / 32);
+          stepSec = 0.546 * Math.pow(toks / 3510, 1.18);
+        } else if (m === 'wan22_a14b_fp8') {
+          const toks = tLat * (h / 16) * (w / 16);
+          stepSec = 5.12 * Math.pow(toks / 14040, 1.25);
+          if (s.startsWith('lightning_')) stepSec *= 0.5;  // CFG=1.0 -> 1 NFE/step (2x faster!)
+          else if (s.startsWith('hybrid_')) {
+            const nHi = parseInt(document.getElementById('hybridHighSteps')?.value || 4);
+            const nLo = Math.max(2, st - nHi);
+            stepSec *= (2 * nHi + nLo) / (2 * Math.max(1, st));
+          }
+        } else if (m === 'wan21_t2v') {
+          const toks = tLat * (h / 16) * (w / 16);
+          stepSec = 1.006 * Math.pow(toks / 14040, 1.25);
+        } else {
+          const toks = tLat * (h / 32) * (w / 32);
+          stepSec = 0.352 * Math.pow(toks / 3136, 1.22);
+        }
+        totalDit += stepSec * st * gpuSpeedFactor;
+      }
+      const ditEst = totalDit.toFixed(1);
+      const segNote = segs.length > 1
+        ? ` <span style="color:#58a6ff">(${segs.length} chained segments: ${segs.join('f + ')}f seamless handoff)</span>`
+        : ` (single-shot)`;
+      const idealPair = RATIO_PRESETS[currentRatio === 'auto' ? '16:9' : currentRatio]?.ideal || [832, 480];
+
+      let tip = `<b>Ideal Fast Input Size (${currentRatio}):</b> <code>${idealPair[0]}&times;${idealPair[1]}</code>`;
+      if (currentRatio === '5:4') {
+        tip += ` + <b>2.0&times; Upscale &rarr; 1280&times;1024</b> (~5&times; faster than native 1280&times;1024!)`;
+      } else {
+        tip += ` (sweet spot for speed &amp; sharpness; add <b>1.5&times;/2.0&times; Upscale</b> for HD output).`;
+      }
+      const origTxt = (origImgW && origImgH) ? `${origImgW}&times;${origImgH} &rarr; ` : '';
+      let segPromptHtml = '';
+      if (segs.length > 1) {
+        const rawP = document.getElementById('prompt').value || '';
+        const sp = splitPromptForSegments(rawP, segs.length);
+        const rows = sp.map((pTxt, i) => `<div style="margin-top:2px;color:#c9d1d9"><b>Seg ${i+1} (${segs[i]}f):</b> &ldquo;${escHtml(pTxt)}&rdquo;</div>`).join('');
+        segPromptHtml = `<div style="margin-top:6px;padding-top:6px;border-top:1px solid #30363d;font-size:11.5px"><b style="color:#58a6ff">Sentence-Boundary Split (no looping):</b>${rows}</div>`;
+      }
+      let padWarn = '';
+      const curFit = document.getElementById('fitMode')?.value || 'crop';
+      if (m === 'wan22_a14b_fp8' && curFit === 'pad') {
+        padWarn = `<div style="margin-top:4px;color:#f85149;font-weight:600">&#9888; Warning: Letterbox <code>pad</code> bars destabilize Wan2.2-A14B low-step trajectories &amp; can trigger horizontal banding (verified on RTX 4080). Switch Fit Mode to <b>Center-Crop</b>!</div>`;
+      }
+      document.getElementById('advisorBox').innerHTML =
+        `<div><b>Pipeline:</b> ${origTxt}<code>${w}&times;${h}</code> (${durSec}s = ${f}f @ ${fps}fps${segNote}, ${st} steps) &rarr; Output <code>${outW}&times;${outH}</code></div>` +
+        `<div><b>Est. DiT Time (${activeGpuLabel}):</b> <b>~${ditEst}s</b> (+1&ndash;3s VAE/MP4; cached prompt = 0.00s)</div>` +
+        `<div style="margin-top:4px;color:#9aa4b2">${tip}</div>` +
+        padWarn +
+        segPromptHtml;
+    }
+
+    async function startGeneration() {
+      const prompt = document.getElementById('prompt').value.trim();
+      if (!prompt) { alert('Please enter a prompt.'); return; }
+      const btn = document.getElementById('genBtn');
+      const sb = document.getElementById('statusBar');
+      btn.disabled = true;
+      sb.className = 'status-bar';
+      sb.style.display = 'block';
+      sb.textContent = `Submitting job to ${activeGpuLabel}...`;
+
+      const fd = new FormData();
+      fd.append('prompt', prompt);
+      fd.append('model_id', document.getElementById('modelId').value);
+      fd.append('solver_id', document.getElementById('solverId').value);
+      fd.append('gen_width', document.getElementById('genW').value);
+      fd.append('gen_height', document.getElementById('genH').value);
+      fd.append('num_frames', document.getElementById('numFrames').value);
+      fd.append('clip_seconds', document.getElementById('clipSec').value);
+      fd.append('num_steps', document.getElementById('numSteps').value);
+      fd.append('low_lora_strength', document.getElementById('lowLoraStrength').value);
+      fd.append('hybrid_high_steps', document.getElementById('hybridHighSteps').value);
+      fd.append('seed', document.getElementById('seed').value);
+      fd.append('fit_mode', document.getElementById('fitMode').value);
+      fd.append('upscale_mode', document.getElementById('upscaleMode').value);
+      fd.append('custom_up_w', document.getElementById('customUpW').value);
+      fd.append('custom_up_h', document.getElementById('customUpH').value);
+      fd.append('fps', document.getElementById('fps').value);
+      if (selectedFile) fd.append('image', selectedFile);
+
+      try {
+        const res = await fetch('/api/generate', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Request failed');
+        pollJob(data.job_id);
+      } catch (err) {
+        sb.className = 'status-bar err';
+        sb.textContent = 'Error: ' + err.message;
+        btn.disabled = false;
+      }
+    }
+
+    async function pollJob(jobId) {
+      const btn = document.getElementById('genBtn');
+      const sb = document.getElementById('statusBar');
+      const t0 = Date.now();
+      const timer = setInterval(async () => {
+        try {
+          const r = await fetch(`/api/status/${jobId}`);
+          const j = await r.json();
+          const el = ((Date.now() - t0) / 1000).toFixed(1);
+          if (j.status === 'running' || j.status === 'queued') {
+            sb.textContent = `[${el}s] ${j.stage}`;
+          } else if (j.status === 'done') {
+            clearInterval(timer);
+            sb.className = 'status-bar ok';
+            sb.textContent = `Done in ${j.result.total_sec}s (DiT: ${j.result.dit_sec}s, VAE: ${j.result.vae_sec}s, Upscale: ${j.result.upscale_sec}s)`;
+            btn.disabled = false;
+            showVideoResult({
+              mp4_url: j.result.mp4_url,
+              gif_url: j.result.gif_url,
+              resized_img_url: j.resized_img_url,
+              model_id: j.model_id,
+              solver_id: j.solver_id,
+              steps: j.num_steps,
+              orig_size: j.orig_size,
+              gen_size: j.gen_size,
+              out_size: `${j.result.out_w}x${j.result.out_h}`,
+              dit_sec: j.result.dit_sec,
+              vae_sec: j.result.vae_sec,
+              upscale_sec: j.result.upscale_sec,
+              total_sec: j.result.total_sec,
+            });
+            refreshMeta();
+          } else if (j.status === 'error') {
+            clearInterval(timer);
+            sb.className = 'status-bar err';
+            sb.textContent = 'Failed: ' + j.error;
+            btn.disabled = false;
+          }
+        } catch (e) {
+          clearInterval(timer);
+          sb.className = 'status-bar err';
+          sb.textContent = 'Connection lost: ' + e.message;
+          btn.disabled = false;
+        }
+      }, 600);
+    }
+
+    function showVideoResult(r) {
+      document.getElementById('videoPlaceholder').style.display = 'none';
+      const vid = document.getElementById('videoPlayer');
+      vid.src = r.mp4_url + '?t=' + Date.now();
+      vid.style.display = 'block';
+      vid.play().catch(() => {});
+
+      document.getElementById('outMetaTag').textContent = `${r.model_id} • ${r.solver_id} (${r.steps}st) • ${r.out_size}`;
+      document.getElementById('statPills').innerHTML = `
+        <span class="stat-pill">DiT: <b>${r.dit_sec}s</b></span>
+        <span class="stat-pill">VAE: <b>${r.vae_sec}s</b></span>
+        <span class="stat-pill">Upscale: <b>${r.upscale_sec}s</b></span>
+        <span class="stat-pill">Total: <b>${r.total_sec}s</b></span>
+        <span class="stat-pill">Size: <b>${r.gen_size} &rarr; ${r.out_size}</b></span>
+      `;
+      document.getElementById('dlMp4').href = r.mp4_url;
+      document.getElementById('dlGif').href = r.gif_url;
+      document.getElementById('resultBar').style.display = 'flex';
+
+      const rp = document.getElementById('resizedPreviewBar');
+      if (r.resized_img_url) {
+        document.getElementById('resizedThumb').src = r.resized_img_url;
+        document.getElementById('resizedCaption').innerHTML =
+          `<b>Downscaled Model Input:</b> ${r.orig_size} &rarr; <code>${r.gen_size}</code> &rarr; Output <code>${r.out_size}</code>`;
+        rp.style.display = 'flex';
+      } else {
+        rp.style.display = 'none';
+      }
+    }
+
+    async function refreshMeta() {
+      // Load benchmarks
+      const br = await fetch('/api/benchmarks');
+      const bd = await br.json();
+      const tb = document.getElementById('benchBody');
+      if (!bd.runs || bd.runs.length === 0) {
+        tb.innerHTML = '<tr><td colspan="10" style="color:#8b949e">No benchmark runs yet.</td></tr>';
+      } else {
+        tb.innerHTML = '';
+        bd.runs.forEach(r => {
+          const tr = document.createElement('tr');
+          const sCls = r.solver_id === 'nedo' ? 'tag-nedo' : '';
+          tr.innerHTML = `
+            <td>${r.timestamp.slice(11)}</td>
+            <td>${r.model_id}</td>
+            <td class="${sCls}">${r.solver_id}</td>
+            <td>${r.steps}</td>
+            <td>${r.orig_size} &rarr; ${r.gen_size} &rarr; <b>${r.out_size}</b></td>
+            <td>${r.frames}f</td>
+            <td><b>${r.dit_sec}s</b></td>
+            <td>${r.vae_sec}s</td>
+            <td>${r.upscale_sec}s</td>
+            <td><b>${r.total_sec}s</b></td>
+          `;
+          tr.onclick = () => showVideoResult(r);
+          tb.appendChild(tr);
+        });
+      }
+
+      // Load directory storage stats & live GPU info
+      const sr = await fetch('/api/storage');
+      const sd = await sr.json();
+      if (sd.gpu_name) {
+        activeGpuLabel = sd.gpu_name.replace('NVIDIA GeForce ', '');
+        gpuSpeedFactor = activeGpuLabel.includes('4080') ? 2.1 : 1.0;
+        document.getElementById('gpuPill').innerHTML =
+          `${activeGpuLabel} (${sd.gpu_total_gb} GB) &bull; Spatio-Temporal NeDO-Solver`;
+        updateAdvisor();
+      }
+      document.getElementById('dirsGrid').innerHTML = `
+        <div class="dir-card">
+          <div class="dtitle">Input Images (Uploaded)</div>
+          <code>${sd.inputs.path}</code>
+          <div class="dstats">${sd.inputs.count} files &bull; ${sd.inputs.size_mb} MB</div>
+        </div>
+        <div class="dir-card">
+          <div class="dtitle">Output Videos &amp; Resized Previews</div>
+          <code>${sd.outputs.path}</code>
+          <div class="dstats">${sd.outputs.count} files &bull; ${sd.outputs.size_mb} MB</div>
+        </div>
+        <div class="dir-card">
+          <div class="dtitle">Logs &amp; Benchmark History</div>
+          <code>${sd.logs.path}</code>
+          <div class="dstats">${sd.logs.count} files &bull; ${sd.logs.size_mb} MB (<code>studio.log</code>, <code>benchmarks.jsonl</code>)</div>
+        </div>
+      `;
+    }
+
+    updateAdvisor();
+    refreshMeta();
+  </script>
+</body>
+</html>
